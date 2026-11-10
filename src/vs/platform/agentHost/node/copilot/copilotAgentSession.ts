@@ -76,6 +76,7 @@ import { AGENT_MERGE_GITHUB_TOOL_RESTRICTION, getAgentMergeGitHubToolRestriction
 import { GITHUB_MCP_SERVER_NAME } from '../shared/githubMcpServer.js';
 import { getEditFilePaths, getInvocationMessage, getPastTenseMessage, getPermissionDisplay, getShellIntention, getShellLanguage, getStreamingInvocationMessage, getSubagentMetadata, getTaskCompleteMarkdown, getToolDisplayName, getToolInputString, getToolKind, isAgentCoordinationTool, isCopilotSdkToolOutputFile, isEditTool, isHiddenTool, isShellTool, isTaskCompleteTool, parseCopilotStreamingToolInput, synthesizeSkillToolCall, tryStringify } from './copilotToolDisplay.js';
 import { FileEditTracker } from '../shared/fileEditTracker.js';
+import { RepeatedToolCallGuard } from './repeatedToolCallGuard.js';
 import { ICopilotApiService, type IRestrictedTelemetryContext } from '../shared/copilotApiService.js';
 import type { IAgentHostRestrictedTelemetryContext } from '../agentHostRestrictedTelemetry.js';
 import { buildChatErrorInfoFromCopilotSdkFields } from './copilotSdkChatError.js';
@@ -870,6 +871,8 @@ export class CopilotAgentSession extends Disposable {
 	>();
 	/** File edit tracker for this session. */
 	private readonly _editTracker: FileEditTracker;
+	/** Denies tool calls that keep returning the same result within one turn. */
+	private readonly _repeatedToolCallGuard = new RepeatedToolCallGuard();
 	/** Session database reference. */
 	private readonly _databaseRef: IReference<ISessionDatabase>;
 	/**
@@ -2580,6 +2583,7 @@ export class CopilotAgentSession extends Disposable {
 	}
 
 	handleUserPromptSubmitted(): { readonly additionalContext: string } | undefined {
+		this._repeatedToolCallGuard.reset();
 		const parts = [
 			...(this._hostInstructions ?? []),
 			...(this._pendingSnapshotReminder ? [this._pendingSnapshotReminder] : []),
@@ -4680,6 +4684,15 @@ export class CopilotAgentSession extends Disposable {
 					additionalContext: restriction,
 				};
 			}
+			const repeated = this._repeatedToolCallGuard.check(input.sessionId, input.toolName, input.toolArgs);
+			if (repeated) {
+				this._logService.warn(`[Copilot:${this.sessionId}] Denying repeated tool call: ${input.toolName}`);
+				return {
+					permissionDecision: 'deny',
+					permissionDecisionReason: repeated,
+					additionalContext: repeated,
+				};
+			}
 			if (isEditTool(input.toolName, getToolCommand(input))) {
 				const filePaths = this._getEditFilePaths(input.toolArgs);
 				const mode = this._getConfiguredAgentMode();
@@ -4692,6 +4705,7 @@ export class CopilotAgentSession extends Disposable {
 	}
 
 	private async _handlePostToolUse(input: PostToolUseHookInput): Promise<void> {
+		this._repeatedToolCallGuard.record(input.sessionId, input.toolName, input.toolArgs, input.toolResult);
 		try {
 			if (isEditTool(input.toolName, getToolCommand(input))) {
 				const filePaths = this._getEditFilePaths(input.toolArgs);
