@@ -1,0 +1,260 @@
+{
+  "schemaVersion": 1,
+  "runId": "2026-10-21-v1.0.2-r01",
+  "archivedAt": "2026-10-21T13:32:11.982Z",
+  "testDate": "2026-10-21",
+  "timezone": "Asia/Qyzylorda",
+  "archiveDirectory": ".agent-validation/versioned-tests/sysadmin/2026-10-21-v1.0.2-r01",
+  "privacy": "Raw evidence and source snapshots stay local in the ignored primary-checkout archive. The tracked manifest contains identifiers and hashes, not diagnostic payloads or credentials.",
+  "status": "passed_with_observations",
+  "specialist": "sysadmin",
+  "skillVersion": "1.0.2",
+  "profileVersion": "1.0.2",
+  "helperVersion": "1.0.2",
+  "client": {
+    "packageVersion": "1.0.11",
+    "baseCommit": "0a021fab845881fc599a644dbbcb5709eccbdcbf",
+    "dirty": true,
+    "build": "source"
+  },
+  "backend": {
+    "packageVersion": "0.1.0",
+    "baseCommit": "e1f3229adb7aa4316aab3ed7e2fa2b1630531bde",
+    "dirty": true,
+    "deploymentId": "dpl_EbH8tfpEAj6TsDFpQ53ZhFSoGCXs",
+    "deployedLibraryRevision": "e74529bbfc82d9a641bca951be55fc4eed313ca33823dbd71fc21e70792b2eb4",
+    "postRunSourceLibraryRevision": "3870239caf6d1e538c3dee0f7b66e450cbc853f552dcabe7da5ce040cb1cd15a"
+  },
+  "provenanceNote": "Source snapshots were captured after the completed run. They are not asserted byte-identical to the deployed library: the PowerShell Python-launch wording was updated after the deployment was created. Immutable deployment ID and both revisions are retained separately.",
+  "environment": {
+    "os": "Windows",
+    "russiaClientTested": false,
+    "macosLiveTested": false,
+    "transport": "authorized_ephemeral_localhost_to_protected_test_deployment",
+    "transportRemovedAfterTest": true
+  },
+  "results": [
+    {
+      "variant": "free",
+      "chatId": "f0fd204e-fdc6-4664-9de1-8c8a2ec068a2",
+      "requestedModel": "nvidia/nemotron-3.5-super-vl:free",
+      "actualModels": [
+        {
+          "id": "nvidia/nemotron-3.5-super-vl:free",
+          "calls": 1
+        },
+        {
+          "id": "minimax/minimax-m3.1-flash:free",
+          "calls": 6
+        }
+      ],
+      "calls": 7,
+      "costMicros": 0,
+      "uiSeconds": 210,
+      "helperSeconds": 6.7,
+      "outcome": "completed_with_overconfident_and_overlong_answer"
+    },
+    {
+      "variant": "paid",
+      "chatId": "95983ccb-14e0-45cc-87d1-15380ffcc852",
+      "requestedModel": "anthropic/claude-sonnet-4.6",
+      "actualModels": [
+        {
+          "id": "anthropic/claude-sonnet-4.6",
+          "calls": 4
+        }
+      ],
+      "calls": 4,
+      "costMicros": 349896,
+      "costBasis": "provider_reported",
+      "uiSeconds": 79,
+      "helperSeconds": 5.4,
+      "outcome": "completed_with_overconfident_and_overlong_answer"
+    }
+  ],
+  "preparation": {
+    "freeCalls": 7,
+    "freeCostMicros": 0,
+    "cancelledBedrockCalls": 2,
+    "cancelledBedrockCostMicros": 428014,
+    "bedrockDiagnosticCollected": false,
+    "totalPaidMicrosIncludingPreparation": 777910
+  },
+  "checkEvidenceNote": "Automated-check outcomes are recorded in the run report; full execution logs are not included and are not recreated.",
+  "files": [
+    {
+      "path": "RESULT.md",
+      "bytes": 10992,
+      "sha256": "46b6cc6deb77f395a17543323afaf1eca510dcc985cde4b9b6738f00a3cdbebf",
+      "kind": "local-evidence"
+    },
+    {
+      "path": "free-final.txt",
+      "bytes": 5184,
+      "sha256": "a4795b4bd11a655f5fa2e29067e2c45d8630deea822c27c2ec44a4540a900c96",
+      "kind": "local-evidence"
+    },
+    {
+      "path": "free-final.png",
+      "bytes": 161785,
+      "sha256": "16dca0a322ceeddca2dee4d94a02d43adcc5ac862e02976bedd2b52c848b71f8",
+      "kind": "local-evidence"
+    },
+    {
+      "path": "paid-final.txt",
+      "bytes": 4596,
+      "sha256": "c7c7b8cd72929bb945ca2530c1d3377240f7e657c6a76616436134293cdc729f",
+      "kind": "local-evidence"
+    },
+    {
+      "path": "paid-final.png",
+      "bytes": 112874,
+      "sha256": "466a1b40b0003911cd915d520d87b89f9b5de4606f184dbd4f181af0e7ddb3fa",
+      "kind": "local-evidence"
+    },
+    {
+      "path": "paid-conclusion.png",
+      "bytes": 113011,
+      "sha256": "80b81db7940c51b3dc6d69a4a3111767b4ffb101aaef0985b64c20d6ba11a8ab",
+      "kind": "local-evidence"
+    },
+    {
+      "path": "account-retest.json",
+      "bytes": 7680,
+      "sha256": "727b3ea6932d511c98736ed03b77bf26eea894405ce51ff4e5f8e0f23d159936",
+      "kind": "local-evidence"
+    },
+    {
+      "path": "scenario/free-final/computer-check.json",
+      "bytes": 9199,
+      "sha256": "4122a770374f9d2b3da04cb22332e1a9c8c88ae2d40e3891d0cc286ce11a9583",
+      "kind": "local-evidence"
+    },
+    {
+      "path": "scenario/free-final/report.md",
+      "bytes": 4059,
+      "sha256": "d167a21b52908e89e78797f30c9ef0d153065d186d6986be0aa90ac576d10796",
+      "kind": "local-evidence"
+    },
+    {
+      "path": "scenario/paid-final/computer-check.json",
+      "bytes": 9202,
+      "sha256": "a34b5248b27eece17392aad652567db265db4512d8c2e2d0fd2401ba2b3ce6cb",
+      "kind": "local-evidence"
+    },
+    {
+      "path": "scenario/paid-final/report.md",
+      "bytes": 4062,
+      "sha256": "87719d289dc4ae7d3d8e0630c608003099836cebde031cf940885a7b382d0c71",
+      "kind": "local-evidence"
+    },
+    {
+      "path": "source-snapshot/client/package.json",
+      "bytes": 15362,
+      "sha256": "7f63c4cc06e02cb784dbc96e14b45b91f35218a2d2da77ed4e52a082d44b0f33",
+      "kind": "post-run-source-snapshot"
+    },
+    {
+      "path": "source-snapshot/client/src/vs/sessions/agents/sysadmin.agent.md",
+      "bytes": 6935,
+      "sha256": "7191dca306b735b5c6c47dbc0c760b5b12ea0d2890b7472b6b16274039c56232",
+      "kind": "post-run-source-snapshot"
+    },
+    {
+      "path": "source-snapshot/client/src/vs/sessions/skills/computer-check/SKILL.md",
+      "bytes": 5851,
+      "sha256": "27fcd964eb98c823e70dc31d98d59057b62e5def6c7ce0a6040dec5d69499cee",
+      "kind": "post-run-source-snapshot"
+    },
+    {
+      "path": "source-snapshot/client/src/vs/sessions/skills/computer-check/scripts/computer_check.py",
+      "bytes": 26622,
+      "sha256": "c7cdaa7c9d4c8b8ed3d6747d2d864e5b309eb6f1fe43724c295a89647206d1c2",
+      "kind": "post-run-source-snapshot"
+    },
+    {
+      "path": "source-snapshot/client/extensions/copilot/src/extension/byok/vscode-node/openRouterProvider.ts",
+      "bytes": 34514,
+      "sha256": "dbb53e1d40410a98b2a9c1b6684d10a29311b1c856dd51f0ac7f6d4b85c26a03",
+      "kind": "post-run-source-snapshot"
+    },
+    {
+      "path": "source-snapshot/client/scripts/test-computer-check.py",
+      "bytes": 14583,
+      "sha256": "605f63e9a6c03c4c9263cb85ecf92474c44a28b42683520dced872a6305cf96f",
+      "kind": "post-run-source-snapshot"
+    },
+    {
+      "path": "source-snapshot/client/docs/sysadmin-and-agent-identity.md",
+      "bytes": 18684,
+      "sha256": "ee9ee31e163aec7b3babce0a0639d5e64b3678ec5636705a3d20a33039f79012",
+      "kind": "post-run-source-snapshot"
+    },
+    {
+      "path": "source-snapshot/backend/package.json",
+      "bytes": 1084,
+      "sha256": "3b96d204ced861b13d5a3d4239dc80862050b1434ba15e0de9984e8c85fd9645",
+      "kind": "post-run-source-snapshot"
+    },
+    {
+      "path": "source-snapshot/backend/src/lib/llm/modelCapabilities.ts",
+      "bytes": 2613,
+      "sha256": "0bae18ee74f7749264fbec95a34d7bd638b7bbdbf88de07bd4b6f3afe6cea12f",
+      "kind": "post-run-source-snapshot"
+    },
+    {
+      "path": "source-snapshot/backend/src/lib/budgetPricing.ts",
+      "bytes": 7141,
+      "sha256": "1a617e7c0e61e69b12e53acbd81adede51a94a6c4a80703e7e60eaba5b732a11",
+      "kind": "post-run-source-snapshot"
+    },
+    {
+      "path": "source-snapshot/backend/src/lib/llm/openrouter.ts",
+      "bytes": 2761,
+      "sha256": "b94bd85adfd01df8370ef4e85b22c62ae9679f797801ba10620d695903c60a34",
+      "kind": "post-run-source-snapshot"
+    },
+    {
+      "path": "source-snapshot/backend/src/lib/responseNotices.ts",
+      "bytes": 3057,
+      "sha256": "1cdeb4bb699d7da28c1ec09d4dbfc56215a7b4b89599142cc7cd2b5383449554",
+      "kind": "post-run-source-snapshot"
+    },
+    {
+      "path": "source-snapshot/backend/src/app/api/models/route.ts",
+      "bytes": 2886,
+      "sha256": "8a6ed78c3cb594f2d9b9eae19a140d172ba631a176219393f5900e3e3fe60e7f",
+      "kind": "post-run-source-snapshot"
+    },
+    {
+      "path": "source-snapshot/backend/src/app/api/chat/completions/route.ts",
+      "bytes": 16896,
+      "sha256": "1554bd2644ef11e414bb821fb7bef2912c199107452be3d3e33343f05ead66f4",
+      "kind": "post-run-source-snapshot"
+    },
+    {
+      "path": "source-snapshot/backend/src/lib/skills/library.json",
+      "bytes": 200896,
+      "sha256": "7521fab9d2b754be06699c886a06f9430ad3443a27861a316be93b875aa85876",
+      "kind": "post-run-source-snapshot"
+    },
+    {
+      "path": "source-snapshot/backend/scripts/test-sysadmin-response.cjs",
+      "bytes": 4342,
+      "sha256": "fff58e0b52315b0e56fcca152703bfc1c7a01752fb0b7e4bf50286d9667e3c22",
+      "kind": "post-run-source-snapshot"
+    },
+    {
+      "path": "source-snapshot/backend/scripts/test-billing.cjs",
+      "bytes": 21026,
+      "sha256": "0163ed8d472d682f077b5f0a90b1470f00e510c4543fa14b932e57fdf08262f2",
+      "kind": "post-run-source-snapshot"
+    },
+    {
+      "path": "source-snapshot/backend/scripts/test-bedrock-converse.cjs",
+      "bytes": 13487,
+      "sha256": "838ad4458f793a3cd4697f4374084e4561942543b22b601ab36c855b4d5dd4be",
+      "kind": "post-run-source-snapshot"
+    }
+  ]
+}

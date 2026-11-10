@@ -217,6 +217,12 @@ export class OpenRouterLMProvider extends AbstractOpenAICompatibleLMProvider {
 			// vscode.commands is unavailable in unit tests
 		}
 		try {
+			this._disposables.add(vscode.workspace.onDidChangeConfiguration(e => {
+				if (e.affectsConfiguration('arni.backendUrl')) {
+					this._reachableApiBase = undefined;
+					this._onDidChangeLanguageModelChatInformation.fire();
+				}
+			}));
 			this._disposables.add(vscode.authentication.onDidChangeSessions(e => {
 				if (e.provider.id === 'yandex' || e.provider.id === 'vk') {
 					this._arniJwt = undefined;
@@ -653,8 +659,10 @@ export class OpenRouterLMProvider extends AbstractOpenAICompatibleLMProvider {
 			...(openRouterModelData.architecture?.input_modalities?.includes('image') ? [vscode.l10n.t('Изображения')] : []),
 			...(openRouterModelData.arni_cache ? [vscode.l10n.t('Кэш')] : []),
 		].join(' · ') : '';
+		const source = openRouterModelData.arni_provider === 'bedrock' ? 'AWS Bedrock' : openRouterModelData.arni_provider === 'openrouter' ? 'OpenRouter' : undefined;
+		const name = source ? vscode.l10n.t('{0} · {1}', source, openRouterModelData.name) : openRouterModelData.name;
 		return {
-			name: openRouterModelData.name + priceLabel + (labels ? ` · ${labels}` : ''),
+			name: name + priceLabel + (labels ? ` · ${labels}` : ''),
 			toolCalling: supportedParameters.includes('tools'),
 			vision: openRouterModelData.architecture?.input_modalities?.includes('image') ?? false,
 			maxInputTokens: contextWindow - maxOutputTokens,

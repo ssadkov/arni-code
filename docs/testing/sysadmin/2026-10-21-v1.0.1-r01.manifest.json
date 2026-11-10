@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "runId": "2026-10-21-v1.0.1-r01",
+  "archivedAt": "2026-10-21T13:32:11.982Z",
+  "testDate": "2026-10-21",
+  "timezone": "Asia/Qyzylorda",
+  "archiveDirectory": ".agent-validation/versioned-tests/sysadmin/2026-10-21-v1.0.1-r01",
+  "privacy": "Raw evidence and source snapshots stay local in the ignored primary-checkout archive. The tracked manifest contains identifiers and hashes, not diagnostic payloads or credentials.",
+  "status": "failed",
+  "specialist": "sysadmin",
+  "skillVersion": "1.0.1",
+  "profileVersion": "1.0.1",
+  "helperVersion": "1.0.1",
+  "client": {
+    "packageVersion": "1.0.11",
+    "baseCommit": "0a021fab845881fc599a644dbbcb5709eccbdcbf",
+    "dirty": true,
+    "build": "source",
+    "exactSourceSnapshotAvailable": false
+  },
+  "backend": {
+    "deploymentId": null,
+    "baseCommit": null,
+    "libraryRevision": null,
+    "note": "Exact runtime provenance was not retained for the historical baseline."
+  },
+  "environment": {
+    "os": "Windows",
+    "russiaClientTested": false,
+    "macosLiveTested": false
+  },
+  "results": [
+    {
+      "variant": "free",
+      "requestedModel": "nvidia/nemotron-3.5-super-vl:free",
+      "actualModels": [
+        "minimax/minimax-m3.1-flash:free"
+      ],
+      "diagnosticCalls": 12,
+      "capabilityCalls": 1,
+      "costMicros": 0,
+      "diagnosticUiSeconds": 157,
+      "capabilityUiSeconds": 47,
+      "helperSeconds": 6.65,
+      "outcome": "truncated_no_next_steps"
+    },
+    {
+      "variant": "paid",
+      "requestedModel": "google/gemini-2.5-flash",
+      "attempts": 2,
+      "costMicros": 0,
+      "outcome": "context_too_large_before_working_model_request"
+    }
+  ],
+  "files": [
+    {
+      "path": "RESULT.md",
+      "bytes": 12975,
+      "sha256": "bd78ddad750a137333bfc5650f525762406306c4b2941de1d1b0197464da1f25",
+      "kind": "local-evidence"
+    },
+    {
+      "path": "free-capabilities.txt",
+      "bytes": 5055,
+      "sha256": "867c2e85ff7e93c4e02c73ecc54efc7d4087ad41d76a57fd9136ad2f138c12ec",
+      "kind": "local-evidence"
+    },
+    {
+      "path": "free-capabilities.png",
+      "bytes": 125026,
+      "sha256": "ec6fbb85da469c46e820dd601b74c4740e56fd9c194f6f552cb3cfd40183c70f",
+      "kind": "local-evidence"
+    },
+    {
+      "path": "free-diagnostic.txt",
+      "bytes": 7827,
+      "sha256": "c71b2db0eecef0efac32927c7136914aa9e298951e42103beabb062a5fc0dfac",
+      "kind": "local-evidence"
+    },
+    {
+      "path": "free-diagnostic.png",
+      "bytes": 109939,
+      "sha256": "686992202c809ced3d4241455f1176809690612d54f785f11b1529dede270635",
+      "kind": "local-evidence"
+    },
+    {
+      "path": "paid-first-attempt.txt",
+      "bytes": 2125,
+      "sha256": "c35b2986134b8f8c0f334dedc1173d8d46cb9b7724827cea514f41a6b5a5ee08",
+      "kind": "local-evidence"
+    },
+    {
+      "path": "paid-retry.txt",
+      "bytes": 2125,
+      "sha256": "57097d2baf7bed4995bd3154f733cf85a1ab659f8e76f9dc917643ec8f932a29",
+      "kind": "local-evidence"
+    },
+    {
+      "path": "paid-error.png",
+      "bytes": 100388,
+      "sha256": "42c49987b6a835f6de6e7606663f662f6748387349f936359acd2f27e813e6d1",
+      "kind": "local-evidence"
+    },
+    {
+      "path": "account-receipt.json",
+      "bytes": 4432,
+      "sha256": "c7b6f290f0d652404b1928161c4cb83aefb1d3887479a920e37d3aa0bf73559d",
+      "kind": "local-evidence"
+    },
+    {
+      "path": "diagnostic/computer-check-report.json",
+      "bytes": 9205,
+      "sha256": "3e5f7ce10e3a6e5a342bd3b81f324a2be816b436dc6ed05fa07e4a302e7ce32d",
+      "kind": "local-evidence"
+    }
+  ]
+}

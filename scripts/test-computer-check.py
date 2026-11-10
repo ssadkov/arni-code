@@ -22,6 +22,44 @@ spec.loader.exec_module(skill)
 
 
 class ComputerCheckTest(unittest.TestCase):
+    def test_brief_and_readable_report_preserve_uncertainty_and_next_steps(self):
+        original = {
+            'helper_version': skill.VERSION, 'platform': 'Windows', 'collected_at': '2026-10-21T00:00:00Z', 'elapsed_seconds': 1.2,
+            'sections': {'hardware': {'status': 'ok', 'data': {'model': 'Example', 'memory_total_bytes': 16 * 1024**3, 'memory_available_bytes': 0}},
+                         'disks': {'status': 'ok', 'data': [skill.disk('C:', 100 * 1024**3, 5 * 1024**3)]},
+                         'processes': {'status': 'unavailable'},
+                         'startup': {'status': 'partial', 'data': [{'name': 'App'}], 'approval_records': [{'name': 'App', 'state_hint': 'enabled_hint'}],
+                                     'coverage': {'tasks': 'unavailable'}, 'not_checked': ['effective_startup_execution']}}}
+        summary = skill.brief(original)
+        self.assertEqual(summary['memory_gib']['memory_available_bytes'], 0)
+        self.assertEqual(summary['startup']['approval_hint_counts']['enabled_hint'], 1)
+        self.assertNotIn('enabled', summary['startup'])
+        self.assertEqual(summary['section_status']['processes'], 'unavailable')
+        self.assertEqual(len(summary['next_steps']), 3)
+        report = skill.markdown_report(summary)
+        self.assertLess(report.index('Что делать дальше'), report.index('Что измерено'))
+        self.assertIn('Менее 10%', report)
+        self.assertIn('не подтверждение включения', report)
+        self.assertIn('Сведения о процессах недоступны', report)
+        self.assertNotIn('всё исправно', report)
+
+    def test_summary_cli_saves_full_json_and_complete_report_without_overwrite(self):
+        fixture = skill.check('Windows', lambda argv, **kwargs: '{}')
+        with tempfile.TemporaryDirectory(prefix='computer-check-test-', dir=ROOT / '.build') as directory:
+            output = Path(directory) / 'new' / 'computer-check.json'
+            readable = output.with_name('report.md')
+            argv = [str(HELPER), 'check', '--summary', '--output', str(output), '--report', str(readable)]
+            with patch.object(sys, 'argv', argv), patch.object(skill, 'check', return_value=fixture), patch('builtins.print') as printed:
+                self.assertEqual(skill.main(), 2)
+            self.assertEqual(json.loads(output.read_text()), fixture)
+            self.assertEqual(json.loads(printed.call_args.args[0]), skill.brief(fixture))
+            self.assertTrue(readable.read_text(encoding='utf-8').endswith('\n'))
+            before = readable.read_bytes()
+            with patch.object(sys, 'argv', argv), patch.object(skill, 'check') as collect, self.assertRaises(ValueError):
+                skill.main()
+            collect.assert_not_called()
+            self.assertEqual(readable.read_bytes(), before)
+
     def test_windows_allowlist_omits_serials_accounts_paths_and_arguments(self):
         fixture = {
             "hardware": {"status": "ok", "data": {

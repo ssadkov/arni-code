@@ -17,7 +17,7 @@ import subprocess
 import sys
 import time
 
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 LIMIT = 150
 
 
@@ -294,11 +294,96 @@ def check(system=None, run_command=run):
                    "limitations": ["No cleanup or startup changes", "Startup coverage is partial", "A snapshot is not a performance benchmark, malware scan or SSD health test"]})
 
 
+def brief(report):
+    """Bounded, ready-to-explain facts. Startup hints never become enabled states."""
+    sections = report["sections"]
+    hardware = sections.get("hardware", {})
+    data = hardware.get("data", {})
+    startup = sections.get("startup", {})
+    disks = sections.get("disks", {})
+    volumes = disks.get("data", [])
+    if "volumes" in disks:
+        volumes = [item["data"] for item in disks["volumes"].values() if item.get("status") == "ok"]
+    disk_summary = [{**item, "total_gib": round(item["total_bytes"] / 1024**3, 1) if item.get("total_bytes") else None,
+                     "free_gib": round(item["free_bytes"] / 1024**3, 1) if item.get("free_bytes") is not None else None} for item in volumes]
+    hints = startup.get("approval_records", [])
+    next_steps = [
+        "Если есть замедление, откройте диспетчер задач (Windows: Ctrl+Shift+Esc; Mac: Мониторинг системы) именно в этот момент и посмотрите память и CPU. Один снимок не устанавливает причину.",
+        "Сверьте автозагрузку в настройках ОС и решите, какие приложения нужны при входе. Подсказки реестра и найденные записи не доказывают фактический запуск; ничего автоматически не отключайте.",
+        "Следите за местом на дисках. Если места не хватает, отдельно составьте план освобождения с просмотром выбранных файлов перед удалением.",
+    ]
+    return {"helper_version": report["helper_version"], "platform": report["platform"],
+            "collected_at": report["collected_at"], "elapsed_seconds": report["elapsed_seconds"],
+            "section_status": {name: item.get("status", "unavailable") for name, item in sections.items()},
+            "hardware": data,
+            "memory_gib": {key: round(data[key] / 1024**3, 1) if data.get(key) is not None else None
+                           for key in ("memory_total_bytes", "memory_available_bytes")},
+            "disks": disk_summary, "shared_apfs_space_do_not_sum": disks.get("shared_apfs_space_do_not_sum", False),
+            "processes": [{"name": row["name"], "memory_mib": round(row["memory_bytes"] / 1024**2)}
+                          for row in sections.get("processes", {}).get("data", [])[:8]],
+            "startup": {"status": startup.get("status", "unavailable"), "configured_entries": len(startup.get("data", [])),
+                        "approval_hint_counts": {state: sum(row.get("state_hint") == state for row in hints)
+                                                 for state in ("enabled_hint", "disabled_hint", "unknown")},
+                        "coverage": startup.get("coverage", {}), "approval_coverage": startup.get("approval_coverage", {}),
+                        "not_checked": startup.get("not_checked", []),
+                        "interpretation": "Это признаки конфигурации, а не подтверждение включения, отключения или реального запуска приложений."},
+            "conclusion": "Сведения собраны. По одному снимку нельзя подтвердить исправность компьютера, нехватку памяти в прошлом, утечку, вирусы или причину замедления.",
+            "next_steps": next_steps,
+            "limitations": ["Показаны отдельные процессы из верхних восьми строк, не суммарная память каждого приложения.",
+                            "Размер Memory Compression не доказывает нехватку памяти. Автозагрузка проверена частично.",
+                            "Логические диски не обязательно соответствуют физическим. Свободное место APFS нельзя суммировать.",
+                            "Не проверялись здоровье SSD, температура и вредоносные программы. Настройки и личные документы не менялись."]}
+
+
+def markdown_report(summary):
+    def md(value):
+        return re.sub(r"([\\`*{}\[\]<>()|_])", r"\\\1", str(value))
+    def shown(value):
+        return "не удалось проверить" if value is None else md(value)
+    hardware = summary["hardware"]
+    lines = ["# Проверка компьютера", "", summary["conclusion"], "", "## Что делать дальше", ""]
+    lines.extend(f"{index}. {step}" for index, step in enumerate(summary["next_steps"], 1))
+    lines.extend(["", "## Что измерено", "", f"Компьютер: {shown(hardware.get('manufacturer'))} {shown(hardware.get('model'))}.",
+                  f"ОС: {shown(hardware.get('os'))}; версия {shown(hardware.get('os_version'))}."])
+    for cpu in hardware.get("cpu", []):
+        lines.append(f"Процессор: {shown(cpu.get('name'))}; физических ядер {shown(cpu.get('physical_cores'))}, логических {shown(cpu.get('logical_cores'))}.")
+    lines.extend([f"Память: всего {shown(summary['memory_gib']['memory_total_bytes'])} GiB; доступно {shown(summary['memory_gib']['memory_available_bytes'])} GiB на момент снимка.",
+                  f"Видеокарта: {', '.join(md(item) for item in hardware.get('gpu', [])) or 'не удалось проверить'}.", "", "### Свободное место", ""])
+    for disk_row in summary["disks"]:
+        lines.append(f"- {md(disk_row.get('name', disk_row.get('role', 'том')))}: свободно {shown(disk_row['free_gib'])} из {shown(disk_row['total_gib'])} GiB ({shown(disk_row.get('free_percent'))}%).")
+        if disk_row.get("low_space"):
+            lines.append("  Менее 10% свободного места — сработал порог помощника. Это не диагноз здоровья диска.")
+    if not summary["disks"]:
+        lines.append("Данные дисков недоступны; отсутствие сведений не означает отсутствие проблем.")
+    if summary["shared_apfs_space_do_not_sum"]:
+        lines.append("Тома APFS могут использовать общее место: не складывайте их свободный объём.")
+    lines.extend(["", "### Крупные процессы в момент снимка", ""])
+    lines.extend(f"- {md(row['name'])}: {row['memory_mib']} MiB (отдельный процесс)." for row in summary["processes"])
+    if not summary["processes"]:
+        lines.append("Сведения о процессах недоступны.")
+    startup = summary["startup"]
+    lines.extend(["", "### Автозагрузка", "", f"Статус источников: {md(startup['status'])}. Найдено записей: {startup['configured_entries']}.",
+                  startup["interpretation"], f"Количество подсказок реестра: {md(json.dumps(startup['approval_hint_counts'], ensure_ascii=False))}.",
+                  "Для проверки конкретной программы сверьте переключатель в настройках ОС.", "", "## Ограничения", ""])
+    lines.extend(f"- {item}" for item in summary["limitations"])
+    lines.extend([f"- Не проверено в автозагрузке: {md(', '.join(startup['not_checked'])) or 'полнота источников не установлена'}.",
+                  f"- Статус секций: {md(json.dumps(summary['section_status'], ensure_ascii=False))}.", "",
+                  f"Помощник {md(summary['helper_version'])}; платформа {md(summary['platform'])}; сбор {summary['elapsed_seconds']} с; время {md(summary['collected_at'])}.", ""])
+    return "\n".join(lines)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["check", "capabilities"])
     parser.add_argument("--output", type=Path, help="Save a new JSON report; never overwrite")
+    parser.add_argument("--summary", action="store_true", help="Print bounded facts and next steps instead of the full inventory")
+    parser.add_argument("--report", type=Path, help="Save a new readable Markdown report; never overwrite")
     args = parser.parse_args()
+    if args.command != "check" and (args.summary or args.report):
+        parser.error("--summary and --report require check")
+    destinations = [item.resolve() for item in (args.output, args.report) if item]
+    if len(set(destinations)) != len(destinations) or any(item.exists() for item in destinations):
+        raise ValueError("Choose new, distinct report files")
     if args.command == "capabilities":
         report = {"helper_version": VERSION, "mode": "description_only", "platforms": ["Windows", "macOS"],
                   "capabilities": ["hardware_and_os", "disk_free_space", "top_memory_processes", "partial_startup_inventory"],
@@ -306,10 +391,16 @@ def main():
     else:
         report = check()
     # Compact ASCII JSON avoids code-page failures and unnecessary tool-output paging.
-    output = json.dumps(report, ensure_ascii=True, separators=(",", ":")) + "\n"
+    summary = brief(report) if args.command == "check" else None
+    output = json.dumps(summary if args.summary else report, ensure_ascii=True, separators=(",", ":")) + "\n"
     if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
         with args.output.open("x", encoding="utf-8") as handle:
-            handle.write(output)
+            handle.write(json.dumps(report, ensure_ascii=True, separators=(",", ":")) + "\n")
+    if args.report:
+        args.report.parent.mkdir(parents=True, exist_ok=True)
+        with args.report.open("x", encoding="utf-8") as handle:
+            handle.write(markdown_report(summary))
     print(output, end="")
     return 0 if args.command == "capabilities" or report["sections"].get("hardware", {}).get("status") == "ok" else 2
 
