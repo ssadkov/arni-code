@@ -4,6 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { IAgentServerToolDefinition, IAgentServerToolHost } from '../../common/agentServerTools.js';
+import { isAutomationBackgroundToolAllowed } from '../../common/automationBackgroundTools.js';
+import { isAgentHostAutomationSession } from '../../common/meta/automationMeta.js';
 import { ActionType } from '../../common/state/protocol/common/actions.js';
 import { parseRequiredSessionUriFromChatUri, type StringOrMarkdown, type ToolDefinition, type URI } from '../../common/state/sessionState.js';
 import { createDecorator } from '../../../instantiation/common/instantiation.js';
@@ -255,6 +257,9 @@ export class AgentServerToolHost implements IAgentHostServerToolService {
 		if (!this._isEnabledForSession(group, chatUri, name, toolName)) {
 			throw new Error(`Server tool "${toolName}" is disabled.`);
 		}
+		if (this._isAutomationSession(chatUri) && !this._isAutomationBackgroundServerToolAllowed(name)) {
+			throw new Error('This background run cannot ask for confirmation or use that tool. Automations may only read the selected folder and search.');
+		}
 		return group.execute(this._stateManager, this._executionContext(chatUri, providerSessionId), name, rawArgs);
 	}
 
@@ -280,5 +285,17 @@ export class AgentServerToolHost implements IAgentHostServerToolService {
 		return advertisedTools
 			? advertisedTools.some(tool => tool.name === toolName) || group.legacyToolNames?.has(requestedToolName) === true
 			: group.isEnabled(toolName);
+	}
+
+	private _isAutomationSession(chatUri: URI): boolean {
+		const sessionUri = parseRequiredSessionUriFromChatUri(chatUri);
+		const meta = this._stateManager.getSessionSummary(sessionUri)?._meta
+			?? this._stateManager.getSessionState(sessionUri)?._meta;
+		return isAgentHostAutomationSession({ _meta: meta });
+	}
+
+	private _isAutomationBackgroundServerToolAllowed(toolName: string): boolean {
+		// Among host server tools, automations may only use web search (Lite profile).
+		return isAutomationBackgroundToolAllowed(toolName, false);
 	}
 }

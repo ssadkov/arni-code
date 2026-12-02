@@ -16,7 +16,7 @@ import { NullTelemetryService } from '../../../../../platform/telemetry/common/t
 import { IAutomationLeaderElection } from '../../browser/automationLeaderElection.js';
 import { IAutomationRunDispatch, IAutomationRunner, IAutomationRunOperation } from '../../../../../workbench/contrib/chat/common/automations/automationRunner.js';
 import { AutomationSchedulerCore, CRASH_RECOVERY_REASON, RUN_TIMEOUT_REASON_PREFIX } from '../../browser/automationScheduler.js';
-import { AutomationService } from '../../browser/automationService.js';
+import { AutomationService, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE } from '../../browser/automationService.js';
 import { AutomationRunTrigger, AutomationTarget, IAutomationDescriptor, IAutomationSchedule } from '../../../../../workbench/contrib/chat/common/automations/automation.js';
 import { createAutomationService, TestAutomationStorageService } from './automationTestUtils.js';
 
@@ -156,7 +156,7 @@ suite('AutomationSchedulerCore', () => {
 	test('does not dispatch automations whose provider owns scheduling', async () => {
 		const storage = teardown.add(new InMemoryStorageService());
 		const log = new NullLogService();
-		const service = teardown.add(new HostScheduledAutomationService(storage, log, NullTelemetryService, new TestAutomationStorageService(storage)));
+		const service = teardown.add(new HostScheduledAutomationService(storage, log, NullTelemetryService, new TestAutomationStorageService(storage), PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 		const runner = new RecordingRunner(service);
 		const leader = new FakeLeaderElection(false);
 		let now = T0;
@@ -368,7 +368,7 @@ suite('AutomationSchedulerCore', () => {
 	test('leadership transitions activate and deactivate stale-run recovery', async () => {
 		const storage = teardown.add(new InMemoryStorageService());
 		const log = new NullLogService();
-		const service = teardown.add(new RecordingRecoveryAutomationService(storage, log, NullTelemetryService, new TestAutomationStorageService(storage)));
+		const service = teardown.add(new RecordingRecoveryAutomationService(storage, log, NullTelemetryService, new TestAutomationStorageService(storage), PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 		const leader = new FakeLeaderElection(false);
 		const core = teardown.add(new AutomationSchedulerCore(service, new RecordingRunner(service), storage, log, {
 			leaderElection: leader,

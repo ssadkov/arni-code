@@ -465,6 +465,11 @@ export interface IAgentChatContext {
 	readonly hostInstructions?: readonly string[];
 	/** Whether the current turn is an automated Agent Merge repair turn. */
 	readonly agentMergeTurn?: boolean;
+	/**
+	 * Whether the current turn was started by an Automation (`message.origin.kind === 'automation'`).
+	 * Providers use this to apply the read/search-only background tool profile without prompting.
+	 */
+	readonly automationTurn?: boolean;
 }
 
 export type AgentChatOperationContext = URI | IAgentChatContext;

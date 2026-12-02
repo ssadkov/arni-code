@@ -6,7 +6,7 @@
 import { disposableTimeout } from '../../../../../base/common/async.js';
 import { CancellationTokenSource } from '../../../../../base/common/cancellation.js';
 import { isCancellationError } from '../../../../../base/common/errors.js';
-import { Disposable, DisposableStore, MutableDisposable } from '../../../../../base/common/lifecycle.js';
+import { Disposable, DisposableStore, IDisposable, MutableDisposable } from '../../../../../base/common/lifecycle.js';
 import { autorun, derived, disposableObservableValue, observableSignalFromEvent, observableValue, transaction, waitForState, type IObservable, type ITransaction } from '../../../../../base/common/observable.js';
 import { IInstantiationService } from '../../../../../platform/instantiation/common/instantiation.js';
 import { IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
@@ -28,7 +28,7 @@ export class ReconnectableAgentHostAutomationStore extends Disposable implements
 	readonly preservesImportedRunHistory = true;
 
 	private readonly _currentStore = this._register(disposableObservableValue<AgentHostAutomationStore | undefined>(this, undefined));
-	private readonly _migrationRetry = this._register(new MutableDisposable());
+	private readonly _migrationRetry = this._register(new MutableDisposable<IDisposable>());
 	private readonly _connectionBinding = this._register(new DisposableStore());
 	private readonly _runsForCache = new Map<string, IObservable<readonly IAutomationRun[]>>();
 	private readonly _configurationChanged;

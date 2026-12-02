@@ -31,7 +31,7 @@ import type { IAutomation } from '../../../../../services/sessions/common/sessio
 import { IAutomationStorageService, providerAutomationStorageKey } from '../../../../automations/common/automationStorageService.js';
 import { CHAT_AUTOMATIONS_ENABLED_SETTING } from '../../../../../../workbench/contrib/chat/common/automations/automationsEnabled.js';
 import { TestAutomationStorageService } from '../../../../automations/test/browser/automationTestUtils.js';
-import { AutomationStore } from '../../../../automations/browser/automationService.js';
+import { AutomationStore, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE } from '../../../../automations/browser/automationService.js';
 import { ReconnectableAgentHostAutomationStore } from '../../browser/reconnectableAgentHostAutomationStore.js';
 import type { AutomationCatalogueState } from '../../../../../../workbench/contrib/chat/common/automations/automationService.js';
 
@@ -487,7 +487,7 @@ suite('AgentHostAutomationStore', () => {
 			}
 			const storageKey = providerAutomationStorageKey('local-agent-host');
 			storage.store(storageKey, '{', StorageScope.APPLICATION, StorageTarget.MACHINE);
-			const legacy = disposables.add(new AutomationStore(storageKey, storage, new NullLogService(), NullTelemetryService, automationStorage));
+			const legacy = disposables.add(new AutomationStore(storageKey, storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 			const store = disposables.add(new AgentHostAutomationStore('local-agent-host', connection, legacy, undefined, new NullLogService(), storage, NullTelemetryService, automationStorage));
 			await assert.rejects(store.completeMigration(), /cannot be migrated safely/);
 
@@ -512,7 +512,7 @@ suite('AgentHostAutomationStore', () => {
 		const storage = disposables.add(new InMemoryStorageService());
 		const automationStorage = new TestAutomationStorageService(storage);
 		const storageKey = providerAutomationStorageKey('local-agent-host');
-		const legacy = disposables.add(new AutomationStore(storageKey, storage, new NullLogService(), NullTelemetryService, automationStorage));
+		const legacy = disposables.add(new AutomationStore(storageKey, storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 		const store = disposables.add(new AgentHostAutomationStore('local-agent-host', connection, legacy, undefined, new NullLogService(), storage, NullTelemetryService, automationStorage));
 		const migration = assert.rejects(store.completeMigration(), /cannot be migrated safely/);
 		storage.store(storageKey, '{', StorageScope.APPLICATION, StorageTarget.MACHINE);
@@ -575,7 +575,7 @@ suite('AgentHostAutomationStore', () => {
 			catalogueState: 'ready',
 			subscribedChannel: URI.parse(AUTOMATION_CATALOG_URI).toString(),
 			dispatchChannel: AUTOMATION_CATALOG_URI,
-			definitionMeta: undefined,
+			definitionMeta: { 'arni.delivery': 'arni' },
 			sessionConfig: { mode: 'autopilot', autoApprove: 'assisted' },
 			triggerExpression: '30 9 * * *',
 			automation: {
@@ -586,6 +586,43 @@ suite('AgentHostAutomationStore', () => {
 				enabled: true,
 			},
 		});
+	});
+
+	test('persists telegram delivery on create and update', async () => {
+		const connection = disposables.add(new TestAutomationConnection(true));
+		const storage = disposables.add(new InMemoryStorageService());
+		const store = disposables.add(new AgentHostAutomationStore(
+			'local-agent-host',
+			connection,
+			undefined,
+			undefined,
+			new NullLogService(),
+			storage,
+			NullTelemetryService,
+			new TestAutomationStorageService(storage),
+		));
+
+		const created = await store.createAutomation({
+			name: 'Morning report',
+			prompt: 'Summarize overnight changes.',
+			schedule: { interval: 'daily', scheduleHour: 9, scheduleMinute: 0, scheduleDay: 0 },
+			target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'copilotcli' },
+			delivery: 'telegram',
+		});
+		const create = connection.dispatched[0].action;
+		assert.strictEqual(created.delivery, 'telegram');
+		assert.deepStrictEqual(
+			create.type === ActionType.AutomationCreateRequested ? create.definition._meta : undefined,
+			{ 'arni.delivery': 'telegram' },
+		);
+
+		const updated = await store.updateAutomation(created.id, { delivery: 'arni' });
+		const update = connection.dispatched.at(-1)?.action;
+		assert.strictEqual(updated.delivery, 'arni');
+		assert.deepStrictEqual(
+			update?.type === ActionType.AutomationUpdateRequested ? update.changes._meta : undefined,
+			{ 'arni.delivery': 'arni' },
+		);
 	});
 
 	test('does not forward generic chat modes to Agent Host session config', async () => {
@@ -1406,7 +1443,7 @@ suite('AgentHostAutomationStore', () => {
 		disposables.add(connection);
 		const storage = disposables.add(new InMemoryStorageService());
 		const automationStorage = new TestAutomationStorageService(storage);
-		const legacy = disposables.add(new AutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage));
+		const legacy = disposables.add(new AutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 		const automation = await legacy.createAutomation({
 			name: 'Active legacy run',
 			prompt: 'Review.',
@@ -1463,7 +1500,7 @@ suite('AgentHostAutomationStore', () => {
 		disposables.add(connection);
 		const storage = disposables.add(new InMemoryStorageService());
 		const automationStorage = new TestAutomationStorageService(storage);
-		const legacy = disposables.add(new AutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage));
+		const legacy = disposables.add(new AutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 		const automation = await legacy.createAutomation({
 			name: 'Stale legacy run',
 			prompt: 'Review.',
@@ -1499,7 +1536,7 @@ suite('AgentHostAutomationStore', () => {
 		disposables.add(connection);
 		const storage = disposables.add(new InMemoryStorageService());
 		const automationStorage = new TestAutomationStorageService(storage);
-		const legacy = disposables.add(new RunStartingDuringMigrationAutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage));
+		const legacy = disposables.add(new RunStartingDuringMigrationAutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 		const blocked = await legacy.createAutomation({
 			name: 'Blocked',
 			prompt: 'Review.',
@@ -1797,7 +1834,7 @@ suite('AgentHostAutomationStore', () => {
 		disposables.add(connection);
 		const storage = disposables.add(new InMemoryStorageService());
 		const automationStorage = new TestAutomationStorageService(storage);
-		const legacy = disposables.add(new AutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage));
+		const legacy = disposables.add(new AutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 		await legacy.createAutomation({
 			name: 'Scheduled review',
 			prompt: 'Review changes.',
@@ -1915,7 +1952,7 @@ suite('AgentHostAutomationStore', () => {
 		const connection = disposables.add(new TestAutomationConnection(false));
 		const storage = disposables.add(new InMemoryStorageService());
 		const automationStorage = new TestAutomationStorageService(storage);
-		const legacy = disposables.add(new PausedRemovalAutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage));
+		const legacy = disposables.add(new PausedRemovalAutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 		const initial = await legacy.createAutomation({
 			name: 'Retry me',
 			prompt: 'Review changes.',
@@ -1949,7 +1986,7 @@ suite('AgentHostAutomationStore', () => {
 		disposables.add(connection);
 		const storage = disposables.add(new InMemoryStorageService());
 		const automationStorage = new TestAutomationStorageService(storage);
-		const legacy = disposables.add(new AutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage));
+		const legacy = disposables.add(new AutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 		const automation = await legacy.createAutomation({
 			name: 'Scheduled review',
 			prompt: 'Review changes.',
@@ -1985,7 +2022,7 @@ suite('AgentHostAutomationStore', () => {
 		const connection = disposables.add(new TestAutomationConnection(false));
 		const storage = disposables.add(new InMemoryStorageService());
 		const automationStorage = new TestAutomationStorageService(storage);
-		const legacy = disposables.add(new PausedRemovalAutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage));
+		const legacy = disposables.add(new PausedRemovalAutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 		const initial = await legacy.createAutomation({
 			name: 'Initial',
 			prompt: 'Review initial changes.',
@@ -2044,7 +2081,7 @@ suite('AgentHostAutomationStore', () => {
 		const connection = disposables.add(new TestAutomationConnection(false));
 		const storage = disposables.add(new InMemoryStorageService());
 		const automationStorage = new TestAutomationStorageService(storage);
-		const legacy = disposables.add(new PausedRemovalAutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage));
+		const legacy = disposables.add(new PausedRemovalAutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 		const automation = await legacy.createAutomation({
 			name: 'Delete during migration',
 			prompt: 'Review changes.',
@@ -2089,7 +2126,7 @@ suite('AgentHostAutomationStore', () => {
 		const connection = disposables.add(new TestAutomationConnection(false));
 		const storage = disposables.add(new InMemoryStorageService());
 		const automationStorage = new TestAutomationStorageService(storage);
-		const legacy = disposables.add(new PausedRemovalAutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage));
+		const legacy = disposables.add(new PausedRemovalAutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 		await legacy.createAutomation({
 			name: 'Initial',
 			prompt: 'Review initial changes.',
@@ -2135,7 +2172,7 @@ suite('AgentHostAutomationStore', () => {
 		const connection = disposables.add(new TestAutomationConnection(true));
 		const storage = disposables.add(new InMemoryStorageService());
 		const automationStorage = new TestAutomationStorageService(storage);
-		const legacy = disposables.add(new AutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage));
+		const legacy = disposables.add(new AutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 		const automation = await legacy.createAutomation({
 			name: 'Residual',
 			prompt: 'Review residual changes.',
@@ -2171,7 +2208,7 @@ suite('AgentHostAutomationStore', () => {
 		disposables.add(connection);
 		const storage = disposables.add(new InMemoryStorageService());
 		const automationStorage = new FailingArchiveStorageService(storage);
-		const legacy = disposables.add(new AutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage));
+		const legacy = disposables.add(new AutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 		const automation = await legacy.createAutomation({
 			name: 'Preserve me',
 			prompt: 'Review changes.',
@@ -2197,7 +2234,7 @@ suite('AgentHostAutomationStore', () => {
 		const connection = disposables.add(new TestAutomationConnection(false));
 		const storage = disposables.add(new InMemoryStorageService());
 		const automationStorage = new TestAutomationStorageService(storage);
-		const legacy = disposables.add(new ToggleMigrationAutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage));
+		const legacy = disposables.add(new ToggleMigrationAutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 		const instantiationService = disposables.add(new TestInstantiationService());
 		const configurationService = new TestConfigurationService({ chat: { automations: { enabled: true } } });
 		instantiationService.stub(IConfigurationService, configurationService);
@@ -2233,7 +2270,7 @@ suite('AgentHostAutomationStore', () => {
 		const connection = disposables.add(new TestAutomationConnection(true));
 		const storage = disposables.add(new InMemoryStorageService());
 		const automationStorage = new TestAutomationStorageService(storage);
-		const legacy = disposables.add(new AutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage));
+		const legacy = disposables.add(new AutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 		const instantiationService = disposables.add(new TestInstantiationService());
 		const configurationService = new TestConfigurationService({ [CHAT_AUTOMATIONS_ENABLED_SETTING]: true });
 		instantiationService.stub(IConfigurationService, configurationService);
@@ -2303,7 +2340,7 @@ suite('AgentHostAutomationStore', () => {
 		const storage = disposables.add(new InMemoryStorageService());
 		const automationStorage = new TestAutomationStorageService(storage);
 		const storageKey = providerAutomationStorageKey('remote-agent-host');
-		const legacy = disposables.add(new AutomationStore(storageKey, storage, new NullLogService(), NullTelemetryService, automationStorage));
+		const legacy = disposables.add(new AutomationStore(storageKey, storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 		await legacy.createAutomation({
 			name: 'Legacy automation',
 			prompt: 'Review changes.',
@@ -2328,7 +2365,7 @@ suite('AgentHostAutomationStore', () => {
 		const connection = disposables.add(new TestAutomationConnection(true));
 		const storage = disposables.add(new InMemoryStorageService());
 		const automationStorage = new TestAutomationStorageService(storage);
-		const legacy = disposables.add(new AutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage));
+		const legacy = disposables.add(new AutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 		const instantiationService = disposables.add(new TestInstantiationService());
 		const configurationService = new TestConfigurationService({ [CHAT_AUTOMATIONS_ENABLED_SETTING]: true });
 		instantiationService.stub(IConfigurationService, configurationService);
@@ -2532,7 +2569,7 @@ suite('AgentHostAutomationStore', () => {
 		const automationStorage = new TestAutomationStorageService(storage);
 		const logService = new RecordingLogService();
 		const telemetryService = new RecordingTelemetryService();
-		const legacy = disposables.add(new AutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage));
+		const legacy = disposables.add(new AutomationStore(providerAutomationStorageKey('local-agent-host'), storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 		await legacy.createAutomation({
 			name: 'Pending migration',
 			prompt: 'Review.',

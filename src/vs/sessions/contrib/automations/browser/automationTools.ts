@@ -33,7 +33,7 @@ export const DeleteAutomationToolId = 'vscode_deleteAutomation';
 const automationToolWhen = ContextKeyExpr.and(ChatContextKeys.enabled, ChatAutomationsEnabledContext);
 const deleteAutomationConfirmationId = 'delete';
 const manualRunLeaderWindowId = 0;
-const automationIntervals: readonly AutomationInterval[] = ['manual', 'hourly', 'daily', 'weekly'];
+const automationIntervals: readonly AutomationInterval[] = ['manual', 'hourly', 'daily', 'weekdays', 'weekly'];
 const automationIsolationKinds: readonly AutomationWorkspaceIsolation['kind'][] = ['default', 'folder', 'worktree'];
 const chatPermissionLevels: readonly ChatPermissionLevel[] = [ChatPermissionLevel.Default, ChatPermissionLevel.Assisted, ChatPermissionLevel.AutoApprove, ChatPermissionLevel.Autopilot];
 const MAX_SESSION_TEMPLATE_CONFIG_DEPTH = 32;
@@ -104,8 +104,10 @@ export class ListAutomationsTool implements IToolImpl {
 			toolReferenceName: 'listAutomations',
 			canBeReferencedInPrompt: false,
 			icon: Codicon.calendar,
-			displayName: localize('automation.tool.list.displayName', "List Automations"),
-			userDescription: localize('automation.tool.list.userDescription', "List scheduled agent automations"),
+			// allow-any-unicode-next-line
+			displayName: localize('automation.tool.list.displayName', "Список автоматизаций"),
+			// allow-any-unicode-next-line
+			userDescription: localize('automation.tool.list.userDescription', "Показать запланированные автоматизации агента"),
 			modelDescription: 'List all currently available scheduled automations and their stable IDs, editable fields, targets, and timing metadata. The result includes catalogueState; only "ready" means the list is complete, so never interpret an empty non-ready result as no configured automations. Use this before configureAutomation, runAutomation, or deleteAutomation when acting on an existing automation. This tool never changes automation state.',
 			source: ToolDataSource.Internal,
 			when: automationToolWhen,
@@ -120,8 +122,10 @@ export class ListAutomationsTool implements IToolImpl {
 
 	async prepareToolInvocation(_context: IToolInvocationPreparationContext, _token: CancellationToken): Promise<IPreparedToolInvocation> {
 		return {
-			invocationMessage: localize('automation.tool.list.invocationMessage', "Reading automations"),
-			pastTenseMessage: localize('automation.tool.list.pastTenseMessage', "Read automations"),
+			// allow-any-unicode-next-line
+			invocationMessage: localize('automation.tool.list.invocationMessage', "Чтение автоматизаций"),
+			// allow-any-unicode-next-line
+			pastTenseMessage: localize('automation.tool.list.pastTenseMessage', "Автоматизации прочитаны"),
 		};
 	}
 
@@ -134,10 +138,13 @@ export class ListAutomationsTool implements IToolImpl {
 		const automations = this.automationService.automations.get().map(toAutomationToolOutput);
 		const result = automationToolResult(JSON.stringify({ catalogueState, automations }, undefined, 2));
 		result.toolResultMessage = catalogueState !== 'ready'
-			? localize('automation.tool.list.result.incomplete', "Listed {0} available automations; catalogue is incomplete", automations.length)
+			// allow-any-unicode-next-line
+			? localize('automation.tool.list.result.incomplete', "Показано доступных автоматизаций: {0}; каталог неполный", automations.length)
 			: automations.length === 1
-				? localize('automation.tool.list.result.singular', "Listed 1 automation")
-				: localize('automation.tool.list.result.plural', "Listed {0} automations", automations.length);
+				// allow-any-unicode-next-line
+				? localize('automation.tool.list.result.singular', "Показана 1 автоматизация")
+				// allow-any-unicode-next-line
+				: localize('automation.tool.list.result.plural', "Показано автоматизаций: {0}", automations.length);
 		return result;
 	}
 }
@@ -156,8 +163,10 @@ export class RunAutomationTool implements IToolImpl {
 			toolReferenceName: 'runAutomation',
 			canBeReferencedInPrompt: false,
 			icon: Codicon.play,
-			displayName: localize('automation.tool.run.displayName', "Run Automation"),
-			userDescription: localize('automation.tool.run.userDescription', "Run a configured agent automation now"),
+			// allow-any-unicode-next-line
+			displayName: localize('automation.tool.run.displayName', "Запустить автоматизацию"),
+			// allow-any-unicode-next-line
+			userDescription: localize('automation.tool.run.userDescription', "Сразу запустить настроенную автоматизацию агента"),
 			modelDescription: 'Run a configured automation immediately by stable ID. Call listAutomations first to obtain the current ID. This starts a fresh agent session in the background using the saved prompt, target, and provider session configuration, even when scheduled runs are disabled. The tool returns after session dispatch commits; do not run it again unless the user asks.',
 			source: ToolDataSource.Internal,
 			when: automationToolWhen,
@@ -184,18 +193,24 @@ export class RunAutomationTool implements IToolImpl {
 		const activeRun = this.automationService.getActiveRunFor(automation.id);
 		if (activeRun) {
 			return {
-				invocationMessage: localize('automation.tool.run.alreadyRunning', "Automation {0} is already running", automation.name),
-				pastTenseMessage: localize('automation.tool.run.wasAlreadyRunning', "Automation {0} was already running", automation.name),
+				// allow-any-unicode-next-line
+				invocationMessage: localize('automation.tool.run.alreadyRunning', "Автоматизация {0} уже выполняется", automation.name),
+				// allow-any-unicode-next-line
+				pastTenseMessage: localize('automation.tool.run.wasAlreadyRunning', "Автоматизация {0} уже выполнялась", automation.name),
 			};
 		}
 		return {
-			invocationMessage: localize('automation.tool.run.invocationMessage', "Running automation {0}", automation.name),
-			pastTenseMessage: localize('automation.tool.run.pastTenseMessage', "Started automation {0}", automation.name),
+			// allow-any-unicode-next-line
+			invocationMessage: localize('automation.tool.run.invocationMessage', "Запуск автоматизации {0}", automation.name),
+			// allow-any-unicode-next-line
+			pastTenseMessage: localize('automation.tool.run.pastTenseMessage', "Запущена автоматизация {0}", automation.name),
 			confirmationMessages: {
-				title: localize('automation.tool.run.confirmationTitle', "Run Automation?"),
+				// allow-any-unicode-next-line
+				title: localize('automation.tool.run.confirmationTitle', "Запустить автоматизацию?"),
 				message: new MarkdownString(localize(
 					'automation.tool.run.confirmationMessage',
-					"Run **{0}** (`{1}`) now? This starts a new agent session using the automation's configured prompt and permissions.",
+					// allow-any-unicode-next-line
+					"Запустить **{0}** (`{1}`) сейчас? Будет создана новая сессия агента с промптом и разрешениями этой автоматизации.",
 					automation.name,
 					automation.id,
 				)),
@@ -246,7 +261,8 @@ export class RunAutomationTool implements IToolImpl {
 				sessionResource: dispatch.sessionResource.toString(),
 			},
 		}, undefined, 2));
-		result.toolResultMessage = localize('automation.tool.run.started', "Started automation {0}", automation.name);
+		// allow-any-unicode-next-line
+		result.toolResultMessage = localize('automation.tool.run.started', "Запущена автоматизация {0}", automation.name);
 		return result;
 	}
 }
@@ -264,8 +280,10 @@ export class DeleteAutomationTool implements IToolImpl {
 			toolReferenceName: 'deleteAutomation',
 			canBeReferencedInPrompt: false,
 			icon: Codicon.trash,
-			displayName: localize('automation.tool.delete.displayName', "Delete Automation"),
-			userDescription: localize('automation.tool.delete.userDescription', "Delete a scheduled agent automation"),
+			// allow-any-unicode-next-line
+			displayName: localize('automation.tool.delete.displayName', "Удалить автоматизацию"),
+			// allow-any-unicode-next-line
+			userDescription: localize('automation.tool.delete.userDescription', "Удалить запланированную автоматизацию агента"),
 			modelDescription: 'Delete an automation by stable ID. Call listAutomations first to obtain the current ID. The current approval policy may approve the action automatically; otherwise the user is shown a Delete/Cancel confirmation.',
 			source: ToolDataSource.Internal,
 			when: automationToolWhen,
@@ -290,19 +308,25 @@ export class DeleteAutomationTool implements IToolImpl {
 		}
 		const automation = resolveAutomationInput(this.automationService, context.parameters, 'deleteAutomation');
 		return {
-			invocationMessage: localize('automation.tool.delete.invocationMessage', "Deleting automation {0}", automation.name),
-			pastTenseMessage: localize('automation.tool.delete.pastTenseMessage', "Deleted automation {0}", automation.name),
+			// allow-any-unicode-next-line
+			invocationMessage: localize('automation.tool.delete.invocationMessage', "Удаление автоматизации {0}", automation.name),
+			// allow-any-unicode-next-line
+			pastTenseMessage: localize('automation.tool.delete.pastTenseMessage', "Удалена автоматизация {0}", automation.name),
 			confirmationMessages: {
-				title: localize('automation.tool.delete.confirmationTitle', "Delete Automation?"),
+				// allow-any-unicode-next-line
+				title: localize('automation.tool.delete.confirmationTitle', "Удалить автоматизацию?"),
 				message: new MarkdownString(localize(
 					'automation.tool.delete.confirmationMessage',
-					"Delete **{0}** (`{1}`)? Its saved configuration and run history will be permanently removed. Runs already in flight will continue.",
+					// allow-any-unicode-next-line
+					"Удалить **{0}** (`{1}`)? Сохранённая конфигурация и история запусков будут удалены безвозвратно. Уже идущие запуски продолжатся.",
 					automation.name,
 					automation.id,
 				)),
 				customOptions: [
-					{ id: deleteAutomationConfirmationId, label: localize('automation.tool.delete.confirm', "Delete"), kind: ConfirmationOptionKind.Approve },
-					{ id: 'cancel', label: localize('automation.tool.delete.cancel', "Cancel"), kind: ConfirmationOptionKind.Deny },
+					// allow-any-unicode-next-line
+					{ id: deleteAutomationConfirmationId, label: localize('automation.tool.delete.confirm', "Удалить"), kind: ConfirmationOptionKind.Approve },
+					// allow-any-unicode-next-line
+					{ id: 'cancel', label: localize('automation.tool.delete.cancel', "Отмена"), kind: ConfirmationOptionKind.Deny },
 				],
 			},
 		};
@@ -342,7 +366,8 @@ export class DeleteAutomationTool implements IToolImpl {
 			status: 'deleted',
 			automation: { id: automation.id, name: automation.name },
 		}));
-		result.toolResultMessage = localize('automation.tool.delete.deleted', "Deleted automation {0}", automation.name);
+		// allow-any-unicode-next-line
+		result.toolResultMessage = localize('automation.tool.delete.deleted', "Удалена автоматизация {0}", automation.name);
 		return result;
 	}
 
@@ -373,8 +398,10 @@ export class ConfigureAutomationTool implements IToolImpl {
 			toolReferenceName: ConfigureAutomationToolReferenceName,
 			canBeReferencedInPrompt: false,
 			icon: Codicon.calendar,
-			displayName: localize('automation.tool.configure.displayName', "Configure Automation"),
-			userDescription: localize('automation.tool.configure.userDescription', "Create or update an automation"),
+			// allow-any-unicode-next-line
+			displayName: localize('automation.tool.configure.displayName', "Настроить автоматизацию"),
+			// allow-any-unicode-next-line
+			userDescription: localize('automation.tool.configure.userDescription', "Создать или обновить автоматизацию"),
 			modelDescription: `Create or update a persistent scheduled automation.
 
 Create a new automation only when the user explicitly asks for an automation, or for a prompt to run on a recurring schedule. Do not infer that intent from requests merely to monitor, watch, follow, or keep something (such as a pull request) green.
@@ -411,19 +438,20 @@ The change uses the current tool-approval policy. When approval is required, the
 							interval: {
 								type: 'string',
 								enum: [...automationIntervals],
-								description: 'manual, hourly, daily, or weekly.',
+								// allow-any-unicode-next-line
+								description: 'manual, hourly, daily, weekdays (Mon–Fri), or weekly.',
 							},
 							scheduleHour: {
 								type: 'integer',
 								minimum: 0,
 								maximum: 23,
-								description: 'Local hour, used for daily and weekly schedules.',
+								description: 'Local hour, used for daily, weekdays, and weekly schedules.',
 							},
 							scheduleMinute: {
 								type: 'integer',
 								minimum: 0,
 								maximum: 59,
-								description: 'Local minute, used for daily and weekly schedules.',
+								description: 'Local minute, used for daily, weekdays, and weekly schedules.',
 							},
 							scheduleDay: {
 								type: 'integer',
@@ -525,25 +553,33 @@ The change uses the current tool-approval policy. When approval is required, the
 		const isUpdate = proposal.kind === 'update';
 		return {
 			invocationMessage: isUpdate
-				? localize('automation.tool.configure.update.invocationMessage', "Configuring automation")
-				: localize('automation.tool.configure.create.invocationMessage', "Configuring a new automation"),
+				// allow-any-unicode-next-line
+				? localize('automation.tool.configure.update.invocationMessage', "Настройка автоматизации")
+				// allow-any-unicode-next-line
+				: localize('automation.tool.configure.create.invocationMessage', "Настройка новой автоматизации"),
 			pastTenseMessage: isUpdate
-				? localize('automation.tool.configure.update.pastTenseMessage', "Configured automation")
-				: localize('automation.tool.configure.create.pastTenseMessage', "Configured a new automation"),
+				// allow-any-unicode-next-line
+				? localize('automation.tool.configure.update.pastTenseMessage', "Автоматизация настроена")
+				// allow-any-unicode-next-line
+				: localize('automation.tool.configure.create.pastTenseMessage', "Новая автоматизация настроена"),
 			confirmationMessages: {
 				title: isUpdate
-					? localize('automation.tool.configure.update.confirmationTitle', "Update Automation?")
-					: localize('automation.tool.configure.create.confirmationTitle', "Create Automation?"),
+					// allow-any-unicode-next-line
+					? localize('automation.tool.configure.update.confirmationTitle', "Обновить автоматизацию?")
+					// allow-any-unicode-next-line
+					: localize('automation.tool.configure.create.confirmationTitle', "Создать автоматизацию?"),
 				message: isUpdate
 					? new MarkdownString(localize(
 						'automation.tool.configure.update.confirmationMessage',
-						"Apply the proposed changes to **{0}** (`{1}`)?",
+						// allow-any-unicode-next-line
+						"Применить предложенные изменения к **{0}** (`{1}`)?",
 						proposal.existing.name,
 						proposal.existing.id,
 					))
 					: new MarkdownString(localize(
 						'automation.tool.configure.create.confirmationMessage',
-						"Create the automation **{0}**?",
+						// allow-any-unicode-next-line
+						"Создать автоматизацию **{0}**?",
 						proposal.initialValues.name,
 					)),
 			},
@@ -618,7 +654,8 @@ The change uses the current tool-approval policy. When approval is required, the
 		const created = await this.automationService.createAutomation(options, this.createMutationGuard(token));
 		const result = automationToolResult(JSON.stringify({ status: 'created', automation: toAutomationToolOutput(created) }, undefined, 2));
 		result.toolSpecificData = toAutomationConfiguredData(created, 'created');
-		result.toolResultMessage = localize('automation.tool.configure.created', "Created automation {0}", created.name);
+		// allow-any-unicode-next-line
+		result.toolResultMessage = localize('automation.tool.configure.created', "Создана автоматизация {0}", created.name);
 		return result;
 	}
 
@@ -637,7 +674,8 @@ The change uses the current tool-approval policy. When approval is required, the
 		const updated = updateResult.automation;
 		const result = automationToolResult(JSON.stringify({ status: 'updated', automation: toAutomationToolOutput(updated) }, undefined, 2));
 		result.toolSpecificData = toAutomationConfiguredData(updated, 'updated');
-		result.toolResultMessage = localize('automation.tool.configure.updated', "Updated automation {0}", updated.name);
+		// allow-any-unicode-next-line
+		result.toolResultMessage = localize('automation.tool.configure.updated', "Обновлена автоматизация {0}", updated.name);
 		return result;
 	}
 
@@ -837,8 +875,15 @@ function parseSchedule(input: Record<string, unknown>, existing: IAutomationSche
 	const scheduleHour = readOptionalInteger(value, 'scheduleHour', 0, 23) ?? existing?.scheduleHour ?? 9;
 	const scheduleMinute = readOptionalInteger(value, 'scheduleMinute', 0, 59) ?? existing?.scheduleMinute ?? 0;
 	const scheduleDay = readOptionalInteger(value, 'scheduleDay', 0, 6) ?? existing?.scheduleDay ?? 1;
+	const timeZoneId = existing?.timeZoneId ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || undefined);
 
-	return { interval, scheduleHour, scheduleMinute, scheduleDay };
+	return {
+		interval,
+		scheduleHour,
+		scheduleMinute,
+		scheduleDay,
+		...(timeZoneId ? { timeZoneId } : {}),
+	};
 }
 
 function parseTarget(input: Record<string, unknown>, existing: IAutomationDescriptor | undefined, currentTarget: AutomationTarget | undefined): AutomationTarget | undefined {
@@ -1052,7 +1097,8 @@ function automationToolError(message: string): IToolResult {
 	return {
 		content: [{ kind: 'text', value: message }],
 		toolResultError: message,
-		toolResultMessage: localize('automation.tool.error', "Automation request failed"),
+		// allow-any-unicode-next-line
+		toolResultMessage: localize('automation.tool.error', "Запрос автоматизации не выполнен"),
 	};
 }
 
@@ -1061,7 +1107,8 @@ function automationToolCancelled(): IToolResult {
 		status: 'cancelled',
 		message: 'The automation change was cancelled. No changes were made.',
 	}));
-	result.toolResultMessage = localize('automation.tool.cancelled', "Automation change cancelled");
+	// allow-any-unicode-next-line
+	result.toolResultMessage = localize('automation.tool.cancelled', "Изменение автоматизации отменено");
 	return result;
 }
 
@@ -1070,7 +1117,8 @@ function automationDeleteCancelled(): IToolResult {
 		status: 'cancelled',
 		message: 'The automation was not deleted.',
 	}));
-	result.toolResultMessage = localize('automation.tool.delete.cancelled', "Automation deletion cancelled");
+	// allow-any-unicode-next-line
+	result.toolResultMessage = localize('automation.tool.delete.cancelled', "Удаление автоматизации отменено");
 	return result;
 }
 
@@ -1079,7 +1127,8 @@ function automationRunCancelled(): IToolResult {
 		status: 'cancelled',
 		message: 'The automation was not started.',
 	}));
-	result.toolResultMessage = localize('automation.tool.run.cancelled', "Automation run cancelled");
+	// allow-any-unicode-next-line
+	result.toolResultMessage = localize('automation.tool.run.cancelled', "Запуск автоматизации отменён");
 	return result;
 }
 
@@ -1093,7 +1142,8 @@ function automationAlreadyRunning(automation: IAutomationDescriptor, run: IAutom
 			sessionResource: run.sessionResource?.toString() ?? null,
 		},
 	}, undefined, 2));
-	result.toolResultMessage = localize('automation.tool.run.alreadyRunningResult', "Automation {0} is already running", automation.name);
+	// allow-any-unicode-next-line
+	result.toolResultMessage = localize('automation.tool.run.alreadyRunningResult', "Автоматизация {0} уже выполняется", automation.name);
 	return result;
 }
 

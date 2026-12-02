@@ -8,16 +8,18 @@ import type { JsonPrimitive } from '../../../../../platform/agentHost/common/sta
 
 /**
  * How often an automation runs. `hourly` fires every hour from creation/update;
- * `daily`/`weekly` fire at the configured local-time hour/minute (and day-of-week).
+ * `daily`/`weekdays`/`weekly` fire at the configured wall-clock hour/minute
+ * (and day-of-week for weekly). `weekdays` fires Monday-Friday only.
  */
-export type AutomationInterval = 'manual' | 'hourly' | 'daily' | 'weekly';
+export type AutomationInterval = 'manual' | 'hourly' | 'daily' | 'weekdays' | 'weekly';
 
 /**
  * Describes the cadence at which an automation should fire.
  *
- * Times are stored in local-time wall-clock values. The scheduler converts
- * them to UTC when computing concrete run instants so DST transitions are
- * handled correctly.
+ * Times are stored as wall-clock values. When {@link timeZoneId} is set, Agent
+ * Host interprets them in that IANA zone; the legacy in-process scheduler uses
+ * the process local zone. The scheduler converts them to concrete run instants
+ * so DST transitions are handled correctly.
  */
 export interface IAutomationSchedule {
 	readonly interval: AutomationInterval;
@@ -30,6 +32,12 @@ export interface IAutomationSchedule {
 
 	/** Day-of-week, 0 (Sunday) through 6 (Saturday). Only used for `weekly`. */
 	readonly scheduleDay: number;
+
+	/**
+	 * IANA timezone pinned when the automation was created (e.g. `Europe/Moscow`).
+	 * Preserved across edits so the schedule does not drift if the OS zone changes.
+	 */
+	readonly timeZoneId?: string;
 }
 
 /** Repository isolation for a workspace-backed Automation target. */
@@ -110,6 +118,12 @@ export interface IAutomationDescriptor {
 
 	/** @deprecated Legacy decode alias. New Automations store this in {@link sessionTemplate}. */
 	readonly permissionLevel?: string;
+
+	/**
+	 * Where a successful run summary is delivered. Defaults to `arni` (in-app only).
+	 * `telegram` posts a short summary to the signed-in user's linked Telegram chat.
+	 */
+	readonly delivery?: 'arni' | 'telegram';
 
 	readonly enabled: boolean;
 

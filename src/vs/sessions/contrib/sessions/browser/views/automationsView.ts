@@ -392,7 +392,8 @@ class AutomationCardsSection extends Disposable {
 		const nameRow = DOM.append(main, $('.automations-card-name'));
 		const nameTextEl = DOM.append(nameRow, $('span.automations-card-name-text'));
 		const disabledBadge = DOM.append(nameRow, $('span.automations-card-disabled-badge'));
-		disabledBadge.textContent = localize('disabled', "Disabled");
+		// allow-any-unicode-next-line
+		disabledBadge.textContent = localize('disabled', "Отключено");
 
 		const metaEl = DOM.append(main, $('.automations-card-meta'));
 		const scheduleEl = DOM.append(metaEl, $('span.automations-card-meta-item.automations-card-schedule'));
@@ -404,8 +405,10 @@ class AutomationCardsSection extends Disposable {
 		const actions = DOM.append(card, $('.automations-card-actions'));
 		actions.setAttribute('role', 'group');
 		const buttonBar = disposables.add(new ButtonBar(actions));
-		const runNowLabel = localize('runNow', "Run now");
-		const runningLabel = localize('running', "Running");
+		// allow-any-unicode-next-line
+		const runNowLabel = localize('runNow', "Запустить сейчас");
+		// allow-any-unicode-next-line
+		const runningLabel = localize('running', "Выполняется");
 		const runBtn = this.createIconButton(buttonBar, Codicon.play, runNowLabel, this.automationService.canRunAutomation?.(automation.id) === false);
 		runBtn.element.classList.add('automations-card-run-button');
 		disposables.add(runBtn.onDidClick((e) => {
@@ -425,7 +428,8 @@ class AutomationCardsSection extends Disposable {
 			void this.runNow(currentAutomation);
 		}));
 
-		const deleteBtn = this.createIconButton(buttonBar, Codicon.trash, localize('deleteAutomation', "Delete"), this.automationService.canDeleteAutomation?.(automation.id) === false);
+		// allow-any-unicode-next-line
+		const deleteBtn = this.createIconButton(buttonBar, Codicon.trash, localize('deleteAutomation', "Удалить"), this.automationService.canDeleteAutomation?.(automation.id) === false);
 		disposables.add(deleteBtn.onDidClick(() => {
 			const currentAutomation = this.latestAutomations.get(automation.id);
 			if (!currentAutomation || this.automationService.canDeleteAutomation?.(automation.id) === false) {
@@ -482,8 +486,10 @@ class AutomationCardsSection extends Disposable {
 			card.card.setAttribute('aria-label', localize('automationCard', "{0} — {1}", automation.name, schedule));
 		}
 		if (nameChanged) {
-			card.main.setAttribute('aria-label', localize('editAutomationNamed', "Edit automation {0}", automation.name));
-			card.actions.setAttribute('aria-label', localize('automationActions', "Actions for {0}", automation.name));
+			// allow-any-unicode-next-line
+			card.main.setAttribute('aria-label', localize('editAutomationNamed', "Изменить автоматизацию {0}", automation.name));
+			// allow-any-unicode-next-line
+			card.actions.setAttribute('aria-label', localize('automationActions', "Действия для {0}", automation.name));
 			card.nameText.textContent = automation.name;
 		}
 		if (!previous || previous.enabled !== automation.enabled) {
@@ -528,20 +534,24 @@ class AutomationCardsSection extends Disposable {
 			const dispatch = await operation.whenDispatched;
 			switch (dispatch.kind) {
 				case 'started':
-					status(localize('automationStartedStatus', "Started automation {0}", automation.name));
+					// allow-any-unicode-next-line
+					status(localize('automationStartedStatus', "Запущена автоматизация {0}", automation.name));
 					break;
 				case 'alreadyRunning':
-					status(localize('automationAlreadyRunningStatus', "Automation {0} is already running", automation.name));
+					// allow-any-unicode-next-line
+					status(localize('automationAlreadyRunningStatus', "Автоматизация {0} уже выполняется", automation.name));
 					break;
 				case 'notStarted':
-					status(localize('automationNotStartedStatus', "Automation {0} did not start", automation.name));
+					// allow-any-unicode-next-line
+					status(localize('automationNotStartedStatus', "Автоматизация {0} не запустилась", automation.name));
 					break;
 			}
 			await operation.whenCompleted;
 		} catch (error) {
 			this.logService.error('[AutomationsCards] Failed to run automation', error);
 			await this.dialogService.error(
-				localize('automationRunActionFailed', "Failed to run automation."),
+				// allow-any-unicode-next-line
+				localize('automationRunActionFailed', "Не удалось запустить автоматизацию."),
 				getErrorMessage(error),
 			);
 		}
@@ -549,16 +559,20 @@ class AutomationCardsSection extends Disposable {
 
 	private renderEmptyState(): void {
 		const title = DOM.append(this.emptyContainer, $('h3.automations-cards-empty-title'));
-		title.textContent = localize('noAutomationsYet', "No automations yet");
+		// allow-any-unicode-next-line
+		title.textContent = localize('noAutomationsYet', "Пока нет автоматизаций");
 		const desc = DOM.append(this.emptyContainer, $('p.automations-cards-empty-description'));
-		desc.textContent = localize('noAutomationsDesc', "Create an automation to schedule an agent session to run on a cadence you choose.");
+		// allow-any-unicode-next-line
+		desc.textContent = localize('noAutomationsDesc', "Создайте автоматизацию, чтобы запускать сессию агента с нужной периодичностью.");
 
 		const createButton = this.emptyStateDisposables.add(new Button(this.emptyContainer, {
 			...defaultButtonStyles,
-			title: localize('createAutomation', "Create Automation"),
+			// allow-any-unicode-next-line
+			title: localize('createAutomation', "Создать автоматизацию"),
 		}));
 		this.emptyCreateButton = createButton;
-		createButton.label = localize('createAutomation', "Create Automation");
+		// allow-any-unicode-next-line
+		createButton.label = localize('createAutomation', "Создать автоматизацию");
 		createButton.element.classList.add('automations-cards-create-button');
 		this.emptyStateDisposables.add(createButton.onDidClick(() => this.openCreateDialog()));
 	}
@@ -566,9 +580,11 @@ class AutomationCardsSection extends Disposable {
 	private renderTemplates(): void {
 		const templatesTitle = DOM.append(this.templatesContainer, $('h3.automations-templates-title'));
 		templatesTitle.id = 'automations-templates-title';
-		templatesTitle.textContent = localize('automationTemplatesTitle', "Start with a template");
+		// allow-any-unicode-next-line
+		templatesTitle.textContent = localize('automationTemplatesTitle', "Начните с шаблона");
 		const templatesDescription = DOM.append(this.templatesContainer, $('p.automations-templates-description'));
-		templatesDescription.textContent = localize('automationTemplatesDescription', "Choose a starting point, then review and customize it before creating.");
+		// allow-any-unicode-next-line
+		templatesDescription.textContent = localize('automationTemplatesDescription', "Выберите отправную точку, затем проверьте и настройте её перед созданием.");
 		const templatesGrid = DOM.append(this.templatesContainer, $('.automations-templates-grid'));
 		templatesGrid.setAttribute('role', 'group');
 		templatesGrid.setAttribute('aria-labelledby', templatesTitle.id);
@@ -583,9 +599,11 @@ class AutomationCardsSection extends Disposable {
 		icon.classList.add(...ThemeIcon.asClassNameArray(Codicon.loading), 'codicon-modifier-spin');
 		icon.setAttribute('aria-hidden', 'true');
 		const title = DOM.append(this.loadingContainer, $('h3.automations-cards-state-title'));
-		title.textContent = localize('loadingAutomations', "Loading automations...");
+		// allow-any-unicode-next-line
+		title.textContent = localize('loadingAutomations', "Загрузка автоматизаций...");
 		const description = DOM.append(this.loadingContainer, $('p.automations-cards-state-description'));
-		description.textContent = localize('loadingAutomationsDescription', "You can create a new automation while existing automations load.");
+		// allow-any-unicode-next-line
+		description.textContent = localize('loadingAutomationsDescription', "Можно создать новую автоматизацию, пока загружаются существующие.");
 		return this.renderStateCreateButton(this.loadingContainer);
 	}
 
@@ -594,9 +612,11 @@ class AutomationCardsSection extends Disposable {
 		icon.classList.add(...ThemeIcon.asClassNameArray(Codicon.debugDisconnect));
 		icon.setAttribute('aria-hidden', 'true');
 		const title = DOM.append(this.unavailableContainer, $('h3.automations-cards-state-title'));
-		title.textContent = localize('automationsUnavailable', "Some automations are unavailable");
+		// allow-any-unicode-next-line
+		title.textContent = localize('automationsUnavailable', "Некоторые автоматизации недоступны");
 		const description = DOM.append(this.unavailableContainer, $('p.automations-cards-state-description'));
-		description.textContent = localize('automationsUnavailableDescription', "One or more providers are disconnected, disabled, or do not support automations.");
+		// allow-any-unicode-next-line
+		description.textContent = localize('automationsUnavailableDescription', "Один или несколько провайдеров отключены, выключены или не поддерживают автоматизации.");
 		return this.renderStateCreateButton(this.unavailableContainer);
 	}
 
@@ -606,18 +626,22 @@ class AutomationCardsSection extends Disposable {
 		icon.classList.add(...ThemeIcon.asClassNameArray(Codicon.error));
 		icon.setAttribute('aria-hidden', 'true');
 		const title = DOM.append(this.errorContainer, $('h3.automations-cards-state-title'));
-		title.textContent = localize('automationsLoadError', "Unable to load automations");
+		// allow-any-unicode-next-line
+		title.textContent = localize('automationsLoadError', "Не удалось загрузить автоматизации");
 		const description = DOM.append(this.errorContainer, $('p.automations-cards-state-description'));
-		description.textContent = localize('automationsLoadErrorDescription', "The complete automation catalogue could not be read.");
+		// allow-any-unicode-next-line
+		description.textContent = localize('automationsLoadErrorDescription', "Не удалось прочитать полный каталог автоматизаций.");
 		return this.renderStateCreateButton(this.errorContainer);
 	}
 
 	private renderStateCreateButton(container: HTMLElement): IButton {
 		const createButton = this.stateDisposables.add(new Button(container, {
 			...defaultButtonStyles,
-			title: localize('createAutomation', "Create Automation"),
+			// allow-any-unicode-next-line
+			title: localize('createAutomation', "Создать автоматизацию"),
 		}));
-		createButton.label = localize('createAutomation', "Create Automation");
+		// allow-any-unicode-next-line
+		createButton.label = localize('createAutomation', "Создать автоматизацию");
 		createButton.element.classList.add('automations-cards-state-create-button');
 		this.stateDisposables.add(createButton.onDidClick(() => this.openCreateDialog()));
 		return createButton;
@@ -639,23 +663,28 @@ class AutomationCardsSection extends Disposable {
 		this.partialLoadingIcon.style.display = isLoading ? '' : 'none';
 		this.partialErrorIcon.style.display = isLoading ? 'none' : '';
 		this.partialStateMessage.textContent = isError
-			? localize('automationsPartialLoadError', "Some automations could not be loaded.")
+			// allow-any-unicode-next-line
+			? localize('automationsPartialLoadError', "Некоторые автоматизации не удалось загрузить.")
 			: catalogueState === 'unavailable'
-				? localize('automationsPartialUnavailable', "Some automations are unavailable.")
-				: localize('automationsPartialLoading', "Loading additional automations...");
+				// allow-any-unicode-next-line
+				? localize('automationsPartialUnavailable', "Некоторые автоматизации недоступны.")
+				// allow-any-unicode-next-line
+				: localize('automationsPartialLoading', "Загрузка дополнительных автоматизаций...");
 	}
 
 	private renderTemplateCard(container: HTMLElement, template: IAutomationTemplate): void {
 		const card = DOM.append(container, $<HTMLButtonElement>('button.automations-template-card', { type: 'button' }));
 		const schedule = formatSchedule(template.schedule);
-		card.setAttribute('aria-label', localize('useAutomationTemplate', "Use template: {0}, {1}", template.name, schedule));
+		// allow-any-unicode-next-line
+		card.setAttribute('aria-label', localize('useAutomationTemplate', "Использовать шаблон: {0}, {1}", template.name, schedule));
 
 		const nameRow = DOM.append(card, $('.automations-template-card-name'));
 		const name = DOM.append(nameRow, $('span.automations-template-card-name-text'));
 		name.textContent = template.name;
 		this.emptyStateDisposables.add(this.hoverService.setupDelayedHover(name, { content: template.name }));
 		const badge = DOM.append(nameRow, $('span.automations-template-card-badge'));
-		badge.textContent = localize('automationTemplateBadge', "Template");
+		// allow-any-unicode-next-line
+		badge.textContent = localize('automationTemplateBadge', "Шаблон");
 		badge.setAttribute('aria-hidden', 'true');
 
 		const scheduleElement = DOM.append(card, $('span.automations-template-card-schedule'));
@@ -695,11 +724,13 @@ class AutomationCardsSection extends Disposable {
 				this.pendingFocusAutomationId = created.id;
 				this.focusPendingAutomation();
 			}
-			status(localize('automationCreatedStatus', "Created automation {0}", created.name));
+			// allow-any-unicode-next-line
+			status(localize('automationCreatedStatus', "Создана автоматизация {0}", created.name));
 		} catch (err) {
 			this.logService.error('[AutomationsCards] Failed to create automation', err);
 			await this.dialogService.error(
-				localize('automationCreateFailed', "Failed to create automation."),
+				// allow-any-unicode-next-line
+				localize('automationCreateFailed', "Не удалось создать автоматизацию."),
 				getErrorMessage(err),
 			);
 		}
@@ -762,14 +793,18 @@ class AutomationCardsSection extends Disposable {
 			const updateResult = await this.automationService.updateAutomationIfUnchanged(result.id, result.value, automation, () => this.throwIfDisabled());
 			if (updateResult.kind === 'conflict') {
 				throw new Error(updateResult.current
-					? localize('automationChangedDuringEdit', "This automation changed while the dialog was open. Reopen it to review the latest values.")
-					: localize('automationDeletedDuringEdit', "This automation was deleted while the dialog was open."));
+					// allow-any-unicode-next-line
+					? localize('automationChangedDuringEdit', "Эта автоматизация изменилась, пока диалог был открыт. Откройте его снова, чтобы увидеть актуальные значения.")
+					// allow-any-unicode-next-line
+					: localize('automationDeletedDuringEdit', "Эта автоматизация была удалена, пока диалог был открыт."));
 			}
-			status(localize('automationUpdatedStatus', "Updated automation {0}", automation.name));
+			// allow-any-unicode-next-line
+			status(localize('automationUpdatedStatus', "Обновлена автоматизация {0}", automation.name));
 		} catch (err) {
 			this.logService.error('[AutomationsCards] Failed to update automation', err);
 			await this.dialogService.error(
-				localize('automationUpdateFailed', "Failed to update automation."),
+				// allow-any-unicode-next-line
+				localize('automationUpdateFailed', "Не удалось обновить автоматизацию."),
 				getErrorMessage(err),
 			);
 		}
@@ -793,7 +828,8 @@ class AutomationCardsSection extends Disposable {
 
 	private throwIfDisabled(): void {
 		if (!this.isEnabled()) {
-			throw new Error(localize('automationsDisabledBeforeSave', "Automations were disabled before the change could be saved."));
+			// allow-any-unicode-next-line
+			throw new Error(localize('automationsDisabledBeforeSave', "Автоматизации были отключены до сохранения изменения."));
 		}
 	}
 }
@@ -932,14 +968,17 @@ class AutomationHistorySection extends Disposable {
 		this.headerRow = DOM.$('.automations-history-header');
 		this.container.insertBefore(this.headerRow, this.groupsContainer);
 		const headerLabel = DOM.append(this.headerRow, $('span'));
-		headerLabel.textContent = localize('historyHeader', "History");
+		// allow-any-unicode-next-line
+		headerLabel.textContent = localize('historyHeader', "История");
 
 		this.markAllButton = this.headerDisposables.add(new Button(this.headerRow, {
 			...defaultButtonStyles,
 			secondary: true,
-			title: localize('markAllRead', "Mark all as read"),
+			// allow-any-unicode-next-line
+			title: localize('markAllRead', "Отметить все как прочитанные"),
 		}));
-		this.markAllButton.label = localize('markAllRead', "Mark all as read");
+		// allow-any-unicode-next-line
+		this.markAllButton.label = localize('markAllRead', "Отметить все как прочитанные");
 		this.markAllButton.element.classList.add('automations-mark-all-read');
 		this.headerDisposables.add(this.markAllButton.onDidClick(() => {
 			void this.markAllRunsRead(this.currentRuns.get());
@@ -1035,7 +1074,8 @@ class AutomationHistorySection extends Disposable {
 				entry.temporaryRows.set(run.id, row);
 			} else if (row.title.textContent !== title) {
 				row.title.textContent = title;
-				row.element.setAttribute('aria-label', localize('automationRunWorkingAriaLabel', "{0}, Working...", title));
+				// allow-any-unicode-next-line
+				row.element.setAttribute('aria-label', localize('automationRunWorkingAriaLabel', "{0}, Выполняется...", title));
 			}
 
 			const currentElement = entry.temporaryRowsContainer.children.item(index);
@@ -1050,7 +1090,8 @@ class AutomationHistorySection extends Disposable {
 		const disposables = new DisposableStore();
 		const element = $('.automations-temporary-run.session-item');
 		element.setAttribute('role', 'group');
-		element.setAttribute('aria-label', localize('automationRunWorkingAriaLabel', "{0}, Working...", title));
+		// allow-any-unicode-next-line
+		element.setAttribute('aria-label', localize('automationRunWorkingAriaLabel', "{0}, Выполняется...", title));
 		const icon = DOM.append(element, $('.session-icon'));
 		const statusIcon = disposables.add(this.instantiationService.createInstance(SessionStatusIcon, icon));
 		statusIcon.setStatus(SessionStatus.InProgress, true, false);
@@ -1059,7 +1100,8 @@ class AutomationHistorySection extends Disposable {
 		const titleElement = DOM.append(titleRow, $('span.session-title'));
 		titleElement.textContent = title;
 		const detailsRow = DOM.append(main, $('.session-details-row'));
-		DOM.append(detailsRow, $('span.session-description')).textContent = localize('automationRunWorking', "Working...");
+		// allow-any-unicode-next-line
+		DOM.append(detailsRow, $('span.session-description')).textContent = localize('automationRunWorking', "Выполняется...");
 		return {
 			element,
 			title: titleElement,
@@ -1137,7 +1179,8 @@ class AutomationHistorySection extends Disposable {
 
 	private getAutomationName(run: IAutomationRun): string {
 		return this.automationService.automations.get().find(automation => automation.id === run.automationId)?.name
-			?? localize('unknownAutomation', "Unknown");
+			// allow-any-unicode-next-line
+			?? localize('unknownAutomation', "Неизвестно");
 	}
 
 	private async openRunSession(resource: URI): Promise<void> {
@@ -1149,7 +1192,8 @@ class AutomationHistorySection extends Disposable {
 		} catch (error) {
 			this.logService.error('[AutomationsCards] Failed to open automation run', error);
 			await this.dialogService.error(
-				localize('automationRunOpenFailed', "Failed to open automation run."),
+				// allow-any-unicode-next-line
+				localize('automationRunOpenFailed', "Не удалось открыть запуск автоматизации."),
 				getErrorMessage(error),
 			);
 		}
@@ -1158,12 +1202,14 @@ class AutomationHistorySection extends Disposable {
 	private async stopRunSession(session: ISession, automationName: string, action: IAction): Promise<void> {
 		try {
 			await this.sessionsManagementService.cancelCurrentRequest(session);
-			status(localize('automationRunSessionStoppedStatus', "Stopped the session for {0}", automationName));
+			// allow-any-unicode-next-line
+			status(localize('automationRunSessionStoppedStatus', "Сессия для {0} остановлена", automationName));
 		} catch (error) {
 			action.enabled = true;
 			this.logService.error('[AutomationsCards] Failed to stop automation run session', error);
 			await this.dialogService.error(
-				localize('automationRunSessionStopFailed', "Failed to stop the automation run session."),
+				// allow-any-unicode-next-line
+				localize('automationRunSessionStopFailed', "Не удалось остановить сессию запуска автоматизации."),
 				getErrorMessage(error),
 			);
 		}
@@ -1203,7 +1249,8 @@ class AutomationHistorySection extends Disposable {
 		} catch (error) {
 			this.logService.error('[AutomationsCards] Failed to mark automation runs read', error);
 			await this.dialogService.error(
-				localize('automationMarkAllReadFailed', "Failed to mark automation runs as read."),
+				// allow-any-unicode-next-line
+				localize('automationMarkAllReadFailed', "Не удалось отметить запуски автоматизаций как прочитанные."),
 				getErrorMessage(error),
 			);
 		} finally {
@@ -1227,15 +1274,23 @@ function isTemporaryAutomationRun(run: IAutomationRun): boolean {
 function formatSchedule(schedule: IAutomationSchedule): string {
 	const { interval, scheduleHour, scheduleMinute } = schedule;
 	const time = formatHourMinute(scheduleHour, scheduleMinute);
+	const zone = schedule.timeZoneId ? ` · ${schedule.timeZoneId}` : '';
 	switch (interval) {
-		case 'hourly': return localize('scheduleHourly', "Hourly");
-		case 'daily': return localize('scheduleDailyAt', "Daily at {0}", time);
+		// allow-any-unicode-next-line
+		case 'hourly': return localize('scheduleHourly', "Каждый час") + zone;
+		// allow-any-unicode-next-line
+		case 'daily': return localize('scheduleDailyAt', "Каждый день в {0}", time) + zone;
+		// allow-any-unicode-next-line
+		case 'weekdays': return localize('scheduleWeekdaysAt', "По будням в {0}", time) + zone;
 		case 'weekly': {
 			const day = DAYS_OF_WEEK[((schedule.scheduleDay % 7) + 7) % 7];
-			return localize('scheduleWeeklyAt', "{0} at {1}", day, time);
+			// allow-any-unicode-next-line
+			return localize('scheduleWeeklyAt', "{0} в {1}", day, time) + zone;
 		}
-		case 'manual': return localize('scheduleManual', "Manual");
-		default: return localize('scheduleManual', "Manual");
+		// allow-any-unicode-next-line
+		case 'manual': return localize('scheduleManual', "Вручную");
+		// allow-any-unicode-next-line
+		default: return localize('scheduleManual', "Вручную");
 	}
 }
 
@@ -1245,6 +1300,7 @@ function formatHourMinute(hour: number, minute: number): string {
 }
 
 function getAutomationTargetLabel(target: AutomationTarget): string {
+	// allow-any-unicode-next-line
 	return target.kind === 'workspace' ? basename(target.folderUri) : localize('quickChat', "Без папки");
 }
 
@@ -1279,13 +1335,16 @@ function groupRunsByDate(runs: readonly IAutomationRun[]): { key: string; label:
 
 function getDateBucket(date: Date, today: Date, yesterday: Date, lastWeekStart: Date): { key: string; label: string; order: number } {
 	if (date >= today) {
-		return { key: 'today', label: localize('today', "Today"), order: 0 };
+		// allow-any-unicode-next-line
+		return { key: 'today', label: localize('today', "Сегодня"), order: 0 };
 	}
 	if (date >= yesterday) {
-		return { key: 'yesterday', label: localize('yesterday', "Yesterday"), order: 1 };
+		// allow-any-unicode-next-line
+		return { key: 'yesterday', label: localize('yesterday', "Вчера"), order: 1 };
 	}
 	if (date >= lastWeekStart) {
-		return { key: 'week', label: localize('lastWeek', "Last week"), order: 2 };
+		// allow-any-unicode-next-line
+		return { key: 'week', label: localize('lastWeek', "На прошлой неделе"), order: 2 };
 	}
 	const monthLabel = date.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 	const monthIndex = date.getFullYear() * 12 + date.getMonth();
@@ -1299,8 +1358,10 @@ function getErrorMessage(error: unknown): string {
 
 async function showAutomationsDisabled(dialogService: IDialogService): Promise<void> {
 	await dialogService.info(
-		localize('automationsDisabledTitle', "Automations are disabled."),
-		localize('automationsDisabledDetail', "Enable \u201C{0}\u201D to make changes.", CHAT_AUTOMATIONS_ENABLED_SETTING),
+		// allow-any-unicode-next-line
+		localize('automationsDisabledTitle', "Автоматизации отключены."),
+		// allow-any-unicode-next-line
+		localize('automationsDisabledDetail', "Включите «{0}», чтобы вносить изменения.", CHAT_AUTOMATIONS_ENABLED_SETTING),
 	);
 }
 
@@ -1320,9 +1381,12 @@ async function confirmAndDeleteAutomation(
 		return;
 	}
 	const confirmed = await dialogService.confirm({
-		message: localize('confirmDeleteAutomation', "Delete automation \"{0}\"?", automation.name),
-		detail: localize('confirmDeleteDetail', "This will permanently delete the automation and its run history."),
-		primaryButton: localize('delete', "Delete"),
+		// allow-any-unicode-next-line
+		message: localize('confirmDeleteAutomation', "Удалить автоматизацию «{0}»?", automation.name),
+		// allow-any-unicode-next-line
+		detail: localize('confirmDeleteDetail', "Автоматизация и история её запусков будут удалены безвозвратно."),
+		// allow-any-unicode-next-line
+		primaryButton: localize('delete', "Удалить"),
 	});
 	if (!confirmed.confirmed) {
 		return;
@@ -1334,14 +1398,17 @@ async function confirmAndDeleteAutomation(
 	try {
 		await automationService.deleteAutomation(automation.id, () => {
 			if (!isEnabled()) {
-				throw new Error(localize('automationsDisabledBeforeDelete', "Automations were disabled before the automation could be deleted."));
+				// allow-any-unicode-next-line
+				throw new Error(localize('automationsDisabledBeforeDelete', "Автоматизации были отключены до удаления автоматизации."));
 			}
 		});
-		status(localize('automationDeletedStatus', "Deleted automation {0}", automation.name));
+		// allow-any-unicode-next-line
+		status(localize('automationDeletedStatus', "Удалена автоматизация {0}", automation.name));
 	} catch (error) {
 		logService.error('[AutomationsCards] Failed to delete automation', error);
 		await dialogService.error(
-			localize('automationDeleteFailed', "Failed to delete automation."),
+			// allow-any-unicode-next-line
+			localize('automationDeleteFailed', "Не удалось удалить автоматизацию."),
 			getErrorMessage(error),
 		);
 	}
@@ -1357,9 +1424,11 @@ async function confirmAndDeleteAutomation(
  */
 export class AutomationsCustomView extends AbstractCustomView {
 
+	// allow-any-unicode-next-line
 	readonly title: IObservable<string> = constObservable(localize('automationsTitle', "Автоматизации"));
 	override readonly description: IObservable<string | undefined> = constObservable(
-		localize('automationsDescription', "Schedule agent sessions to run automatically on a cadence you choose."));
+		// allow-any-unicode-next-line
+		localize('automationsDescription', "Запускайте сессии агента автоматически с выбранной периодичностью."));
 
 	private _widget: AutomationsCardsWidget | undefined;
 
@@ -1449,7 +1518,8 @@ function registerAutomationHistoryItemActions(archiveWording: ChatSessionArchive
 		MenuRegistry.appendMenuItem(Menus.AutomationsHistoryItem, {
 			command: {
 				id: STOP_AUTOMATION_RUN_SESSION_COMMAND_ID,
-				title: localize('stopAutomationRunSessionAction', "Stop"),
+				// allow-any-unicode-next-line
+				title: localize('stopAutomationRunSessionAction', "Остановить"),
 				icon: Codicon.stopCircle,
 			},
 			group: 'navigation',
@@ -1462,7 +1532,8 @@ function registerAutomationHistoryItemActions(archiveWording: ChatSessionArchive
 		MenuRegistry.appendMenuItem(Menus.AutomationsHistoryItemContext, {
 			command: {
 				id: MARK_SESSION_READ_COMMAND_ID,
-				title: localize('markAutomationRunSessionReadAction', "Mark as Read"),
+				// allow-any-unicode-next-line
+				title: localize('markAutomationRunSessionReadAction', "Отметить как прочитанное"),
 			},
 			group: '0_read',
 			order: 1,
@@ -1471,7 +1542,8 @@ function registerAutomationHistoryItemActions(archiveWording: ChatSessionArchive
 		MenuRegistry.appendMenuItem(Menus.AutomationsHistoryItemContext, {
 			command: {
 				id: MARK_SESSION_UNREAD_COMMAND_ID,
-				title: localize('markAutomationRunSessionUnreadAction', "Mark as Unread"),
+				// allow-any-unicode-next-line
+				title: localize('markAutomationRunSessionUnreadAction', "Отметить как непрочитанное"),
 			},
 			group: '0_read',
 			order: 1,
@@ -1480,7 +1552,8 @@ function registerAutomationHistoryItemActions(archiveWording: ChatSessionArchive
 		MenuRegistry.appendMenuItem(Menus.AutomationsHistoryItemContext, {
 			command: {
 				id: RENAME_SESSION_COMMAND_ID,
-				title: localize('renameAutomationRunSessionAction', "Rename..."),
+				// allow-any-unicode-next-line
+				title: localize('renameAutomationRunSessionAction', "Переименовать..."),
 			},
 			group: '1_edit',
 			order: 1,
@@ -1549,7 +1622,8 @@ registerAction2(class NewAutomationAction extends Action2 {
 	constructor() {
 		super({
 			id: 'sessionsView.newAutomation',
-			title: localize2('newAutomation', "New Automation"),
+			// allow-any-unicode-next-line
+			title: localize2('newAutomation', "Новая автоматизация"),
 			precondition: ChatAutomationsEnabledContext,
 			menu: [{ id: Menus.CustomViewAutomations, group: 'navigation', order: 1, when: ContextKeyExpr.and(ChatAutomationsEnabledContext, AutomationsHasItemsContext) }],
 		});
@@ -1576,13 +1650,15 @@ registerAction2(class NewAutomationAction extends Action2 {
 		try {
 			await automationService.createAutomation(result.value, () => {
 				if (!isEnabled()) {
-					throw new Error(localize('automationsDisabledBeforeSave', "Automations were disabled before the change could be saved."));
+					// allow-any-unicode-next-line
+					throw new Error(localize('automationsDisabledBeforeSave', "Автоматизации были отключены до сохранения изменения."));
 				}
 			});
 		} catch (err) {
 			logService.error('[Automations] Failed to create automation', err);
 			await dialogService.error(
-				localize('automationCreateFailed', "Failed to create automation."),
+				// allow-any-unicode-next-line
+				localize('automationCreateFailed', "Не удалось создать автоматизацию."),
 				getErrorMessage(err),
 			);
 		}
@@ -1593,7 +1669,8 @@ registerAction2(class DuplicateAutomationAction extends Action2 {
 	constructor() {
 		super({
 			id: 'sessions.automations.duplicate',
-			title: localize2('duplicateAutomation', "Duplicate"),
+			// allow-any-unicode-next-line
+			title: localize2('duplicateAutomation', "Дублировать"),
 			precondition: ChatAutomationsEnabledContext,
 			menu: [{ id: Menus.AutomationCardContext, group: 'navigation', order: 1, when: ChatAutomationsEnabledContext }],
 		});
@@ -1638,14 +1715,17 @@ registerAction2(class DuplicateAutomationAction extends Action2 {
 			}
 			const duplicate = await automationService.createAutomation(result.value, () => {
 				if (!isEnabled()) {
-					throw new Error(localize('automationsDisabledBeforeDuplicate', "Automations were disabled before the duplicate could be saved."));
+					// allow-any-unicode-next-line
+					throw new Error(localize('automationsDisabledBeforeDuplicate', "Автоматизации были отключены до сохранения копии."));
 				}
 			});
-			status(localize('automationDuplicatedStatus', "Created duplicate automation {0}", duplicate.name));
+			// allow-any-unicode-next-line
+			status(localize('automationDuplicatedStatus', "Создана копия автоматизации {0}", duplicate.name));
 		} catch (error) {
 			logService.error('[Automations] Failed to duplicate automation', error);
 			await dialogService.error(
-				localize('automationDuplicateFailed', "Failed to duplicate automation."),
+				// allow-any-unicode-next-line
+				localize('automationDuplicateFailed', "Не удалось дублировать автоматизацию."),
 				getErrorMessage(error),
 			);
 		}
@@ -1656,7 +1736,8 @@ registerAction2(class DeleteAutomationAction extends Action2 {
 	constructor() {
 		super({
 			id: 'sessions.automations.delete',
-			title: localize2('deleteAutomationContextMenu', "Delete"),
+			// allow-any-unicode-next-line
+			title: localize2('deleteAutomationContextMenu', "Удалить"),
 			precondition: ContextKeyExpr.and(ChatAutomationsEnabledContext, AutomationCardCanDeleteContext),
 			menu: [{ id: Menus.AutomationCardContext, group: 'navigation', order: 3, when: ChatAutomationsEnabledContext }],
 		});
@@ -1677,7 +1758,8 @@ registerAction2(class DisableAutomationAction extends Action2 {
 	constructor() {
 		super({
 			id: 'sessions.automations.disable',
-			title: localize2('disableAutomationContextMenu', "Disable"),
+			// allow-any-unicode-next-line
+			title: localize2('disableAutomationContextMenu', "Отключить"),
 			precondition: ContextKeyExpr.and(ChatAutomationsEnabledContext, AutomationCardCanDisableContext),
 			menu: [{ id: Menus.AutomationCardContext, group: 'navigation', order: 2, when: ChatAutomationsEnabledContext }],
 		});
@@ -1699,19 +1781,24 @@ registerAction2(class DisableAutomationAction extends Action2 {
 		try {
 			const result = await automationService.updateAutomationIfUnchanged(automation.id, { enabled: false }, automation, () => {
 				if (!isEnabled()) {
-					throw new Error(localize('automationsDisabledBeforeDisable', "Automations were disabled before the automation could be updated."));
+					// allow-any-unicode-next-line
+					throw new Error(localize('automationsDisabledBeforeDisable', "Автоматизации были отключены до обновления автоматизации."));
 				}
 			});
 			if (result.kind === 'conflict') {
 				throw new Error(result.current
-					? localize('automationChangedDuringDisable', "This automation changed before it could be disabled. Try again.")
-					: localize('automationDeletedDuringDisable', "This automation was deleted before it could be disabled."));
+					// allow-any-unicode-next-line
+					? localize('automationChangedDuringDisable', "Автоматизация изменилась до отключения. Попробуйте ещё раз.")
+					// allow-any-unicode-next-line
+					: localize('automationDeletedDuringDisable', "Автоматизация была удалена до отключения."));
 			}
-			status(localize('automationDisabledStatus', "Disabled automation {0}", automation.name));
+			// allow-any-unicode-next-line
+			status(localize('automationDisabledStatus', "Отключена автоматизация {0}", automation.name));
 		} catch (error) {
 			logService.error('[Automations] Failed to disable automation', error);
 			await dialogService.error(
-				localize('automationDisableFailed', "Failed to disable automation."),
+				// allow-any-unicode-next-line
+				localize('automationDisableFailed', "Не удалось отключить автоматизацию."),
 				getErrorMessage(error),
 			);
 		}
@@ -1720,12 +1807,14 @@ registerAction2(class DisableAutomationAction extends Action2 {
 
 function getDuplicateAutomationName(name: string, automations: readonly IAutomationDescriptor[]): string {
 	const existingNames = new Set(automations.map(automation => automation.name));
-	const copyName = localize('automationCopyName', "{0} Copy", name);
+	// allow-any-unicode-next-line
+	const copyName = localize('automationCopyName', "{0} — копия", name);
 	if (!existingNames.has(copyName)) {
 		return copyName;
 	}
 	for (let index = 2; ; index++) {
-		const indexedCopyName = localize('automationIndexedCopyName', "{0} Copy {1}", name, index);
+		// allow-any-unicode-next-line
+		const indexedCopyName = localize('automationIndexedCopyName', "{0} — копия {1}", name, index);
 		if (!existingNames.has(indexedCopyName)) {
 			return indexedCopyName;
 		}

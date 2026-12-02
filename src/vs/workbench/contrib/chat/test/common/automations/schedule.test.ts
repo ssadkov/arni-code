@@ -83,11 +83,37 @@ suite('Automations - computeNextRunAt', () => {
 		assert.deepStrictEqual(computeNextRunAt(schedule, now), localDate(2026, 6, 8, 9, 0));
 	});
 
-	test('rejects invalid hour, minute, or day for daily/weekly', () => {
+	test('weekdays: Friday morning returns same Friday', () => {
+		// 2026-06-05 is a Friday
+		const schedule: IAutomationSchedule = { interval: 'weekdays', scheduleHour: 9, scheduleMinute: 0, scheduleDay: 0 };
+		const now = localDate(2026, 6, 5, 8, 0);
+		assert.deepStrictEqual(computeNextRunAt(schedule, now), localDate(2026, 6, 5, 9, 0));
+	});
+
+	test('weekdays: Friday evening skips to Monday', () => {
+		const schedule: IAutomationSchedule = { interval: 'weekdays', scheduleHour: 9, scheduleMinute: 0, scheduleDay: 0 };
+		const now = localDate(2026, 6, 5, 18, 0);
+		assert.deepStrictEqual(computeNextRunAt(schedule, now), localDate(2026, 6, 8, 9, 0));
+	});
+
+	test('weekdays: Saturday skips to Monday', () => {
+		const schedule: IAutomationSchedule = { interval: 'weekdays', scheduleHour: 9, scheduleMinute: 0, scheduleDay: 0 };
+		const now = localDate(2026, 6, 6, 10, 0);
+		assert.deepStrictEqual(computeNextRunAt(schedule, now), localDate(2026, 6, 8, 9, 0));
+	});
+
+	test('weekdays: Monday after the hour returns Tuesday', () => {
+		const schedule: IAutomationSchedule = { interval: 'weekdays', scheduleHour: 9, scheduleMinute: 0, scheduleDay: 0 };
+		const now = localDate(2026, 6, 1, 10, 0);
+		assert.deepStrictEqual(computeNextRunAt(schedule, now), localDate(2026, 6, 2, 9, 0));
+	});
+
+	test('rejects invalid hour, minute, or day for daily/weekdays/weekly', () => {
 		const now = localDate(2026, 6, 1, 12, 0);
 		assert.strictEqual(computeNextRunAt({ interval: 'daily', scheduleHour: 24, scheduleMinute: 0, scheduleDay: 0 }, now), undefined);
 		assert.strictEqual(computeNextRunAt({ interval: 'daily', scheduleHour: -1, scheduleMinute: 0, scheduleDay: 0 }, now), undefined);
 		assert.strictEqual(computeNextRunAt({ interval: 'daily', scheduleHour: 9, scheduleMinute: 60, scheduleDay: 0 }, now), undefined);
+		assert.strictEqual(computeNextRunAt({ interval: 'weekdays', scheduleHour: 24, scheduleMinute: 0, scheduleDay: 0 }, now), undefined);
 		assert.strictEqual(computeNextRunAt({ interval: 'weekly', scheduleHour: 9, scheduleMinute: 0, scheduleDay: 7 }, now), undefined);
 		assert.strictEqual(computeNextRunAt({ interval: 'weekly', scheduleHour: 9, scheduleMinute: 0, scheduleDay: -1 }, now), undefined);
 	});

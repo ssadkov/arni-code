@@ -19,8 +19,10 @@ import { AutomationTarget, AutomationWorkspaceIsolation, IAutomationSchedule } f
 import type { IAutomationRunClaim } from '../../../../../workbench/contrib/chat/common/automations/automationService.js';
 import { IChat, ISession, SessionStatus } from '../../../../services/sessions/common/session.js';
 import { ICreateNewSessionOptions, ISendRequestOptions, ISessionsManagementService } from '../../../../services/sessions/common/sessionsManagement.js';
+import { IChatService } from '../../../../../workbench/contrib/chat/common/chatService/chatService.js';
 import { AutomationRunner } from '../../browser/automationRunner.js';
-import { AutomationService } from '../../browser/automationService.js';
+import { IArniTelegramService } from '../../browser/arniTelegramService.js';
+import { AutomationService, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE } from '../../browser/automationService.js';
 
 function hourly(): IAutomationSchedule {
 	return { interval: 'hourly', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0 };
@@ -148,13 +150,35 @@ suite('AutomationRunner', () => {
 
 	const teardown = ensureNoDisposablesAreLeakedInTestSuite();
 
+	function createTelegramService(): IArniTelegramService {
+		return new class extends mock<IArniTelegramService>() {
+			override async getBinding() {
+				return { status: 'none', linkId: '', bindingId: '', name: '', url: '' };
+			}
+			override buildSummary(name: string, when: string, reply: string): string {
+				return [name, when, reply].filter(Boolean).join('\n');
+			}
+			override async deliver() {
+				return { status: 'sent', retryAfter: 0, error: '' };
+			}
+		};
+	}
+
+	function createChatService(): IChatService {
+		return new class extends mock<IChatService>() {
+			override getSession() {
+				return undefined;
+			}
+		};
+	}
+
 	function setup() {
 		const storage = teardown.add(new InMemoryStorageService());
 		const log = new NullLogService();
 		const service = teardown.add(createAutomationService(storage, log, NullTelemetryService));
 		const sessionsMgmt = new FakeSessionsManagementService();
 		const notifications = new RecordingNotificationService();
-		const runner = new AutomationRunner(service, sessionsMgmt, log, NullTelemetryService, notifications);
+		const runner = new AutomationRunner(service, sessionsMgmt, log, NullTelemetryService, notifications, createTelegramService(), createChatService());
 		return { service, sessionsMgmt, runner, notifications };
 	}
 
@@ -181,9 +205,9 @@ suite('AutomationRunner', () => {
 	test('reports an authority-dispatched run as started without creating another session', async () => {
 		const storage = teardown.add(new InMemoryStorageService());
 		const log = new NullLogService();
-		const service = teardown.add(new ExternalDispatchAutomationService(storage, log, NullTelemetryService, new TestAutomationStorageService(storage)));
+		const service = teardown.add(new ExternalDispatchAutomationService(storage, log, NullTelemetryService, new TestAutomationStorageService(storage), PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 		const sessionsMgmt = new FakeSessionsManagementService();
-		const runner = new AutomationRunner(service, sessionsMgmt, log, NullTelemetryService, new RecordingNotificationService());
+		const runner = new AutomationRunner(service, sessionsMgmt, log, NullTelemetryService, new RecordingNotificationService(), createTelegramService(), createChatService());
 		const automation = await service.createAutomation({ name: 'A', prompt: 'p', schedule: hourly(), target: workspaceTarget() });
 
 		const operation = runner.runOnce(automation, 'manual', 0);
@@ -225,8 +249,8 @@ suite('AutomationRunner', () => {
 	test('forwards cancellation to an authority-dispatched run', async () => {
 		const storage = teardown.add(new InMemoryStorageService());
 		const log = new NullLogService();
-		const service = teardown.add(new ExternalDispatchAutomationService(storage, log, NullTelemetryService, new TestAutomationStorageService(storage)));
-		const runner = new AutomationRunner(service, new FakeSessionsManagementService(), log, NullTelemetryService, new RecordingNotificationService());
+		const service = teardown.add(new ExternalDispatchAutomationService(storage, log, NullTelemetryService, new TestAutomationStorageService(storage), PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
+		const runner = new AutomationRunner(service, new FakeSessionsManagementService(), log, NullTelemetryService, new RecordingNotificationService(), createTelegramService(), createChatService());
 		const automation = await service.createAutomation({ name: 'A', prompt: 'p', schedule: hourly(), target: workspaceTarget() });
 		const cancellation = new CancellationTokenSource();
 		const operation = runner.runOnce(automation, 'manual', 0, cancellation.token);

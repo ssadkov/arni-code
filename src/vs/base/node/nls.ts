@@ -3,6 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { createHash } from 'crypto';
 import { join } from '../common/path.js';
 import { promises } from 'fs';
 import { mark } from '../common/performance.js';
@@ -50,10 +51,6 @@ export async function resolveNLSConfiguration({ userLocale, osLocale, userDataPa
 		return defaultNLSConfiguration(userLocale, osLocale, nlsMetadataPath);
 	}
 
-	// Dev / unpackaged builds have no product commit. Language-pack cache still
-	// needs a stable folder name so translations can apply on the next launch.
-	const packCommit = commit || 'dev';
-
 	try {
 		const languagePacks = await getLanguagePackConfigurations(userDataPath);
 		if (!languagePacks) {
@@ -76,6 +73,20 @@ export async function resolveNLSConfiguration({ userLocale, osLocale, userDataPa
 		) {
 			return defaultNLSConfiguration(userLocale, osLocale, nlsMetadataPath);
 		}
+
+		const nlsKeysPath = join(nlsMetadataPath, 'nls.keys.json');
+		const nlsMessagesPath = join(nlsMetadataPath, 'nls.messages.json');
+
+		// Dev / unpackaged builds have no product commit. Language-pack cache still
+		// needs a stable folder name so translations can apply on the next launch.
+		//
+		// Arni: local rebuilds often keep the same product.commit while nls.keys.json
+		// changes. Include a short hash of the keys file so clp cannot reuse a
+		// shifted message table (wrong UI strings / leftover {0}).
+		const nlsKeysHash = await hashFileSha256Prefix(nlsKeysPath);
+		const packCommit = nlsKeysHash
+			? `${commit || 'dev'}-${nlsKeysHash}`
+			: (commit || 'dev');
 
 		const languagePackId = `${languagePack.hash}.${resolvedLanguage}`;
 		const globalLanguagePackCachePath = join(userDataPath, 'clp', languagePackId);
@@ -116,8 +127,6 @@ export async function resolveNLSConfiguration({ userLocale, osLocale, userDataPa
 			return result;
 		}
 
-		const nlsKeysPath = join(nlsMetadataPath, 'nls.keys.json');
-		const nlsMessagesPath = join(nlsMetadataPath, 'nls.messages.json');
 		if (!(await Promises.exists(nlsKeysPath)) || !(await Promises.exists(nlsMessagesPath))) {
 			// Dev transpile does not emit NLS metadata. Core `localize()` stays
 			// English until a production compile, but extension translations
@@ -149,8 +158,8 @@ export async function resolveNLSConfiguration({ userLocale, osLocale, userDataPa
 			[Array<[string, string[]]>, string[], { contents: Record<string, Record<string, string>> }]
 			//      ^moduleId ^nlsKeys                               ^moduleId      ^nlsKey ^nlsValue
 			= await Promise.all([
-				promises.readFile(join(nlsMetadataPath, 'nls.keys.json'), 'utf-8').then(content => JSON.parse(content)),
-				promises.readFile(join(nlsMetadataPath, 'nls.messages.json'), 'utf-8').then(content => JSON.parse(content)),
+				promises.readFile(nlsKeysPath, 'utf-8').then(content => JSON.parse(content)),
+				promises.readFile(nlsMessagesPath, 'utf-8').then(content => JSON.parse(content)),
 				promises.readFile(mainLanguagePackPath, 'utf-8').then(content => JSON.parse(content)),
 			]);
 
@@ -246,6 +255,15 @@ function touch(path: string): Promise<void> {
 	const date = new Date();
 
 	return promises.utimes(path, date, date);
+}
+
+async function hashFileSha256Prefix(path: string, prefixLength = 8): Promise<string | undefined> {
+	try {
+		const content = await promises.readFile(path);
+		return createHash('sha256').update(content).digest('hex').slice(0, prefixLength);
+	} catch {
+		return undefined;
+	}
 }
 
 //#endregion

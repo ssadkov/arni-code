@@ -4,14 +4,14 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as DOM from '../../../../base/browser/dom.js';
-import { raceCancellationError, raceTimeout } from '../../../../base/common/async.js';
 import { BaseActionViewItem, IBaseActionViewItemOptions } from '../../../../base/browser/ui/actionbar/actionViewItems.js';
 import { renderIcon } from '../../../../base/browser/ui/iconLabel/iconLabels.js';
-import { IButton } from '../../../../base/browser/ui/button/button.js';
+import { Button, IButton } from '../../../../base/browser/ui/button/button.js';
 import { InputBox } from '../../../../base/browser/ui/inputbox/inputBox.js';
 import { ISelectOptionItem, SelectBox } from '../../../../base/browser/ui/selectBox/selectBox.js';
 import { Checkbox } from '../../../../base/browser/ui/toggle/toggle.js';
 import { IAction } from '../../../../base/common/actions.js';
+import { raceCancellationError, raceTimeout, timeout } from '../../../../base/common/async.js';
 import { CancellationToken, CancellationTokenSource } from '../../../../base/common/cancellation.js';
 import { Codicon } from '../../../../base/common/codicons.js';
 import { Emitter, Event } from '../../../../base/common/event.js';
@@ -37,9 +37,12 @@ import { KeybindingsRegistry, KeybindingWeight } from '../../../../platform/keyb
 import { ILogService } from '../../../../platform/log/common/log.js';
 import { MenuWorkbenchToolBar } from '../../../../platform/actions/browser/toolbar.js';
 import { Link } from '../../../../platform/opener/browser/link.js';
+import { IOpenerService } from '../../../../platform/opener/common/opener.js';
 import { IWorkspaceTrustRequestService } from '../../../../platform/workspace/common/workspaceTrust.js';
-import { defaultCheckboxStyles, defaultInputBoxStyles, defaultSelectBoxStyles } from '../../../../platform/theme/browser/defaultStyles.js';
+import { defaultButtonStyles, defaultCheckboxStyles, defaultInputBoxStyles, defaultSelectBoxStyles } from '../../../../platform/theme/browser/defaultStyles.js';
 import { hasNativeContextMenu } from '../../../../platform/window/common/window.js';
+import { IArniTelegramService } from './arniTelegramService.js';
+import { tryValidateArniTelegramLink, type IArniTelegramState } from '../../../../platform/agentHost/common/arniTelegramDelivery.js';
 import { IWorkspacePickerItem, WorkspacePicker } from '../../chat/browser/sessionWorkspacePicker.js';
 import { BranchPicker, IBranchPickerBranch } from '../../chat/browser/branchPicker.js';
 import { MobileSessionTypePicker } from '../../chat/browser/mobile/mobileSessionTypePicker.js';
@@ -72,10 +75,16 @@ import { Menus } from '../../../browser/menus.js';
 const $ = DOM.$;
 
 const INTERVALS: { readonly value: AutomationInterval; readonly label: string }[] = [
-	{ value: 'manual', label: localize('automation.interval.manual', "Manual") },
-	{ value: 'hourly', label: localize('automation.interval.hourly', "Hourly") },
-	{ value: 'daily', label: localize('automation.interval.daily', "Daily") },
-	{ value: 'weekly', label: localize('automation.interval.weekly', "Weekly") },
+	// allow-any-unicode-next-line
+	{ value: 'manual', label: localize('automation.interval.manual', "Вручную") },
+	// allow-any-unicode-next-line
+	{ value: 'hourly', label: localize('automation.interval.hourly', "Каждый час") },
+	// allow-any-unicode-next-line
+	{ value: 'daily', label: localize('automation.interval.daily', "Каждый день") },
+	// allow-any-unicode-next-line
+	{ value: 'weekdays', label: localize('automation.interval.weekdays', "По будням") },
+	// allow-any-unicode-next-line
+	{ value: 'weekly', label: localize('automation.interval.weekly', "Каждую неделю") },
 ];
 
 // Picker popups mount outside the dialog, so allow their focus targets through its focus trap.
@@ -105,7 +114,8 @@ export async function canSelectAutomationWorkspace(
 	}
 	return !!await workspaceTrustRequestService.requestResourcesTrust({
 		uri: folderUri,
-		message: localize('automation.form.trustFolderMessage', "An agent session will be able to read files, run commands, and make changes in this folder."),
+		// allow-any-unicode-next-line
+		message: localize('automation.form.trustFolderMessage', "Сессия агента сможет читать файлы, выполнять команды и вносить изменения в этой папке."),
 	});
 }
 
@@ -196,6 +206,10 @@ export interface IFormState {
 	hour: number;
 	minute: number;
 	day: number;
+	/** IANA timezone pinned at create; preserved on edit. */
+	timeZoneId: string | undefined;
+	/** Delivery channel; telegram requires an active binding. */
+	delivery: 'arni' | 'telegram';
 	isQuickChat: boolean;
 	folderUri: URI | undefined;
 	providerId: string | undefined;
@@ -211,12 +225,14 @@ export interface IValidationState {
 	folderError: string | undefined;
 	sessionTypeError: string | undefined;
 	branchError: string | undefined;
+	telegramError: string | undefined;
 }
 
 interface IRenderFormHandle {
 	readonly getPrompt: () => string;
 	readonly getSessionConfiguration: (token: CancellationToken) => Promise<AutomationSessionConfigurationCapture>;
 	readonly getBranch: () => string | undefined;
+	readonly isTelegramBindingReady: () => boolean;
 	readonly waitForAutomationSessionSync: (token: CancellationToken) => Promise<void>;
 	readonly setSaving: (saving: boolean) => void;
 	readonly showSessionConfigurationError: (message: string | undefined) => void;
@@ -503,17 +519,21 @@ const AUTOMATIONS_ISOLATION_GROUP_ACTION_ID = 'workbench.action.chat.renderAutom
 
 export function getAutomationTargetHint(target: Pick<IFormState, 'isQuickChat' | 'folderUri' | 'providerId' | 'sessionTypeId'>, sessionTypes: readonly IProviderSessionType[]): string | undefined {
 	if (!target.isQuickChat && !target.folderUri) {
-		return localize('automation.form.targetHint.choose', "Choose a workspace or No workspace to see which agents can run this automation.");
+		// allow-any-unicode-next-line
+		return localize('automation.form.targetHint.choose', "Выберите рабочую область или «Без папки», чтобы увидеть, какие агенты могут запускать эту автоматизацию.");
 	}
 	if (sessionTypes.length === 0) {
-		return localize('automation.form.targetHint.unavailable', "No agents are currently available for this target.");
+		// allow-any-unicode-next-line
+		return localize('automation.form.targetHint.unavailable', "Для этой цели сейчас нет доступных агентов.");
 	}
 	if (sessionTypes.length === 1
 		&& sessionTypes[0].sessionType.id === target.sessionTypeId
 		&& (!target.providerId || sessionTypes[0].providerId === target.providerId)) {
 		return target.isQuickChat
-			? localize('automation.form.targetHint.singleQuickChat', "Only {0} is available without a workspace. Choose a workspace to use a different agent.", sessionTypes[0].sessionType.label)
-			: localize('automation.form.targetHint.singleWorkspace', "Only {0} is available for this workspace. Change the workspace to use a different agent.", sessionTypes[0].sessionType.label);
+			// allow-any-unicode-next-line
+			? localize('automation.form.targetHint.singleQuickChat', "Без рабочей области доступен только {0}. Выберите рабочую область, чтобы использовать другого агента.", sessionTypes[0].sessionType.label)
+			// allow-any-unicode-next-line
+			: localize('automation.form.targetHint.singleWorkspace', "Для этой рабочей области доступен только {0}. Смените рабочую область, чтобы использовать другого агента.", sessionTypes[0].sessionType.label);
 	}
 	return undefined;
 }
@@ -596,8 +616,10 @@ export class AutomationIsolationGroupActionViewItem extends BaseActionViewItem {
 				void this.reloadRepository(this.isolationModel.folderUri);
 			},
 			isolation: {
-				label: localize('automation.form.isolation.worktree', "New Worktree"),
-				ariaLabel: localize('automation.form.isolation.checkboxAriaLabel', "Worktree isolation"),
+				// allow-any-unicode-next-line
+				label: localize('automation.form.isolation.worktree', "Новый Worktree"),
+				// allow-any-unicode-next-line
+				ariaLabel: localize('automation.form.isolation.checkboxAriaLabel', "Изоляция в worktree"),
 				onToggle: checked => {
 					this.isolationModel.selectIsolationMode(checked ? 'worktree' : 'workspace');
 					this.renderBranchControl();
@@ -721,35 +743,41 @@ export class AutomationIsolationGroupActionViewItem extends BaseActionViewItem {
 		if (!this.isolationModel.folderUri) {
 			return {
 				label: localize('automation.form.branch.unknown', "—"),
-				reason: localize('automation.form.branch.noFolderReason', "Select a folder to determine its Git branch."),
+				// allow-any-unicode-next-line
+				reason: localize('automation.form.branch.noFolderReason', "Выберите папку, чтобы определить ветку Git."),
 				missing: true,
 			};
 		}
 		if (!this.worktreeCapabilityResolved) {
 			return {
 				label: displayBranch ?? localize('automation.form.branch.unknown', "—"),
-				reason: localize('automation.form.branch.capabilityLoadingReason', "Session capabilities are loading."),
+				// allow-any-unicode-next-line
+				reason: localize('automation.form.branch.capabilityLoadingReason', "Загружаются возможности сессии."),
 				missing: !displayBranch,
 			};
 		}
 		if (!this.isolationModel.supportsWorktreeConfiguration) {
 			return {
 				label: displayBranch ?? localize('automation.form.branch.unknown', "—"),
-				reason: localize('automation.form.branch.unsupportedReason', "The selected session type does not support Worktree branch configuration."),
+				// allow-any-unicode-next-line
+				reason: localize('automation.form.branch.unsupportedReason', "Выбранный тип сессии не поддерживает настройку ветки Worktree."),
 				missing: !displayBranch,
 			};
 		}
 		if (this.branchLoadState === 'error') {
 			return {
-				label: displayBranch ?? localize('automation.form.branch.loadError', "Unable to load branches"),
-				reason: localize('automation.form.branch.loadErrorReason', "Open the branch picker to retry loading local branches."),
+				// allow-any-unicode-next-line
+				label: displayBranch ?? localize('automation.form.branch.loadError', "Не удалось загрузить ветки"),
+				// allow-any-unicode-next-line
+				reason: localize('automation.form.branch.loadErrorReason', "Откройте выбор ветки, чтобы повторить загрузку локальных веток."),
 				missing: !displayBranch,
 			};
 		}
 		if (this.isolationModel.isolationMode !== 'worktree') {
 			return {
 				label: displayBranch ?? this.detachedCommit ?? localize('automation.form.branch.unknown', "—"),
-				reason: localize('automation.form.branch.folderModeReason', "Select Worktree to choose a branch."),
+				// allow-any-unicode-next-line
+				reason: localize('automation.form.branch.folderModeReason', "Выберите Worktree, чтобы указать ветку."),
 				missing: !displayBranch && !this.detachedCommit,
 			};
 		}
@@ -757,32 +785,41 @@ export class AutomationIsolationGroupActionViewItem extends BaseActionViewItem {
 			case 'loadingRepository':
 			case 'loadingBranches':
 				return {
-					label: displayBranch ?? localize('automation.form.branch.loading', "Loading branches…"),
-					reason: localize('automation.form.branch.loadingReason', "Local branches are loading."),
+					// allow-any-unicode-next-line
+					label: displayBranch ?? localize('automation.form.branch.loading', "Загрузка веток…"),
+					// allow-any-unicode-next-line
+					reason: localize('automation.form.branch.loadingReason', "Загружаются локальные ветки."),
 					missing: !displayBranch,
 				};
 			case 'noRepository':
 				return {
-					label: displayBranch ?? localize('automation.form.branch.noRepo', "no git repo"),
-					reason: localize('automation.form.branch.noRepoReason', "No Git repository was found for the selected folder."),
+					// allow-any-unicode-next-line
+					label: displayBranch ?? localize('automation.form.branch.noRepo', "нет репозитория git"),
+					// allow-any-unicode-next-line
+					reason: localize('automation.form.branch.noRepoReason', "В выбранной папке не найден репозиторий Git."),
 					missing: !displayBranch,
 				};
 			case 'empty':
 				return {
-					label: displayBranch ?? localize('automation.form.branch.noBranches', "No local branches"),
-					reason: localize('automation.form.branch.noBranchesReason', "No local branches were found in this repository."),
+					// allow-any-unicode-next-line
+					label: displayBranch ?? localize('automation.form.branch.noBranches', "Нет локальных веток"),
+					// allow-any-unicode-next-line
+					reason: localize('automation.form.branch.noBranchesReason', "В этом репозитории не найдены локальные ветки."),
 					missing: !displayBranch,
 				};
 			case 'ready':
 				return {
-					label: displayBranch ?? localize('automation.form.branch.select', "Select branch"),
-					reason: localize('automation.form.branch.chooseReason', "Choose the local branch to use as the Worktree base."),
+					// allow-any-unicode-next-line
+					label: displayBranch ?? localize('automation.form.branch.select', "Выберите ветку"),
+					// allow-any-unicode-next-line
+					reason: localize('automation.form.branch.chooseReason', "Выберите локальную ветку как основу для Worktree."),
 					missing: !displayBranch,
 				};
 			case 'noFolder':
 				return {
 					label: localize('automation.form.branch.unknown', "—"),
-					reason: localize('automation.form.branch.noFolderReason', "Select a folder to determine its Git branch."),
+					// allow-any-unicode-next-line
+					reason: localize('automation.form.branch.noFolderReason', "Выберите папку, чтобы определить ветку Git."),
 					missing: true,
 				};
 		}
@@ -801,13 +838,16 @@ export class AutomationIsolationGroupActionViewItem extends BaseActionViewItem {
 
 	private getWorktreeUnavailableReason(): string | undefined {
 		if (!this.isolationModel.folderUri) {
-			return localize('automation.form.isolation.worktreeNoFolder', "Select a folder to use Worktree isolation.");
+			// allow-any-unicode-next-line
+			return localize('automation.form.isolation.worktreeNoFolder', "Выберите папку, чтобы использовать изоляцию Worktree.");
 		}
 		if (!this.worktreeCapabilityResolved) {
-			return localize('automation.form.branch.capabilityLoadingReason', "Session capabilities are loading.");
+			// allow-any-unicode-next-line
+			return localize('automation.form.branch.capabilityLoadingReason', "Загружаются возможности сессии.");
 		}
 		if (!this.isolationModel.supportsWorktreeConfiguration) {
-			return localize('automation.form.isolation.worktreeUnavailable', "Not supported by the selected session type");
+			// allow-any-unicode-next-line
+			return localize('automation.form.isolation.worktreeUnavailable', "Не поддерживается выбранным типом сессии");
 		}
 		if (this.isolationModel.selectedBranch) {
 			return undefined;
@@ -815,19 +855,25 @@ export class AutomationIsolationGroupActionViewItem extends BaseActionViewItem {
 		switch (this.branchLoadState) {
 			case 'loadingRepository':
 			case 'loadingBranches':
-				return localize('automation.form.branch.loadingReason', "Local branches are loading.");
+				// allow-any-unicode-next-line
+				return localize('automation.form.branch.loadingReason', "Загружаются локальные ветки.");
 			case 'noRepository':
-				return localize('automation.form.branch.noRepoReason', "No Git repository was found for the selected folder.");
+				// allow-any-unicode-next-line
+				return localize('automation.form.branch.noRepoReason', "В выбранной папке не найден репозиторий Git.");
 			case 'error':
-				return localize('automation.form.branch.loadErrorReason', "Open the branch picker to retry loading local branches.");
+				// allow-any-unicode-next-line
+				return localize('automation.form.branch.loadErrorReason', "Откройте выбор ветки, чтобы повторить загрузку локальных веток.");
 			case 'empty':
-				return localize('automation.form.branch.noBranchesReason', "No local branches were found in this repository.");
+				// allow-any-unicode-next-line
+				return localize('automation.form.branch.noBranchesReason', "В этом репозитории не найдены локальные ветки.");
 			case 'ready':
 				return this.branches.length > 0
 					? undefined
-					: localize('automation.form.branch.noBranchesReason', "No local branches were found in this repository.");
+					// allow-any-unicode-next-line
+					: localize('automation.form.branch.noBranchesReason', "В этом репозитории не найдены локальные ветки.");
 			case 'noFolder':
-				return localize('automation.form.isolation.worktreeNoFolder', "Select a folder to use Worktree isolation.");
+				// allow-any-unicode-next-line
+				return localize('automation.form.isolation.worktreeNoFolder', "Выберите папку, чтобы использовать изоляцию Worktree.");
 		}
 	}
 
@@ -943,7 +989,8 @@ registerAction2(class OpenAutomationsHarnessChipAction extends Action2 {
 	constructor() {
 		super({
 			id: AUTOMATIONS_HARNESS_CHIP_ACTION_ID,
-			title: localize2('automation.form.harnessChip.action', "Automations Harness Chip"),
+			// allow-any-unicode-next-line
+			title: localize2('automation.form.harnessChip.action', "Чип агента автоматизации"),
 			f1: false,
 			precondition: ChatContextKeys.enabled,
 			menu: [{
@@ -962,7 +1009,8 @@ registerAction2(class OpenAutomationsWorkspacePickerAction extends Action2 {
 	constructor() {
 		super({
 			id: AUTOMATIONS_WORKSPACE_PICKER_ACTION_ID,
-			title: localize2('automation.form.workspacePicker.action', "Automations Workspace Picker"),
+			// allow-any-unicode-next-line
+			title: localize2('automation.form.workspacePicker.action', "Выбор рабочей области автоматизации"),
 			f1: false,
 			precondition: ChatContextKeys.enabled,
 			menu: [{
@@ -981,7 +1029,8 @@ registerAction2(class OpenAutomationsIsolationGroupAction extends Action2 {
 	constructor() {
 		super({
 			id: AUTOMATIONS_ISOLATION_GROUP_ACTION_ID,
-			title: localize2('automation.form.isolationGroup.action', "Automations Isolation Group"),
+			// allow-any-unicode-next-line
+			title: localize2('automation.form.isolationGroup.action', "Группа изоляции автоматизации"),
 			f1: false,
 			precondition: ChatContextKeys.enabled,
 			menu: [{
@@ -1016,12 +1065,15 @@ export function renderForm(
 ): IRenderFormHandle {
 	const formContent = DOM.append(form, $('.automation-form-content'));
 	const nameRow = DOM.append(formContent, $('.automation-form-row'));
-	DOM.append(nameRow, $('span.automation-form-label', undefined, localize('automation.form.name', "Name")));
+	// allow-any-unicode-next-line
+	DOM.append(nameRow, $('span.automation-form-label', undefined, localize('automation.form.name', "Название")));
 	const nameInputContainer = DOM.append(nameRow, $('.automation-form-input-host'));
 	const nameInput = disposables.add(new InputBox(nameInputContainer, contextViewService, {
 		inputBoxStyles: defaultInputBoxStyles,
-		placeholder: localize('automation.form.namePlaceholder', "e.g. Morning standup notes"),
-		ariaLabel: localize('automation.form.name', "Name"),
+		// allow-any-unicode-next-line
+		placeholder: localize('automation.form.namePlaceholder', "например, Заметки с утреннего стендапа"),
+		// allow-any-unicode-next-line
+		ariaLabel: localize('automation.form.name', "Название"),
 	}));
 	nameInput.value = state.name;
 	disposables.add(nameInput.onDidChange(value => {
@@ -1033,7 +1085,8 @@ export function renderForm(
 	const useCustomDrawn = !hasNativeContextMenu(configurationService);
 
 	const intervalGroup = DOM.append(scheduleRow, $('.automation-form-schedule-group'));
-	DOM.append(intervalGroup, $('span.automation-form-label', undefined, localize('automation.form.interval', "Schedule")));
+	// allow-any-unicode-next-line
+	DOM.append(intervalGroup, $('span.automation-form-label', undefined, localize('automation.form.interval', "Расписание")));
 	const intervalOptions: ISelectOptionItem[] = INTERVALS.map(item => ({ text: item.label }));
 	const intervalIndex = Math.max(0, INTERVALS.findIndex(item => item.value === state.interval));
 	const intervalSelect = disposables.add(new SelectBox(
@@ -1041,13 +1094,15 @@ export function renderForm(
 		intervalIndex,
 		contextViewService,
 		defaultSelectBoxStyles,
-		{ ariaLabel: localize('automation.form.interval', "Schedule"), useCustomDrawn },
+		// allow-any-unicode-next-line
+		{ ariaLabel: localize('automation.form.interval', "Расписание"), useCustomDrawn },
 	));
 	const intervalSelectContainer = DOM.append(intervalGroup, $('.automation-form-schedule-select-container'));
 	intervalSelect.render(intervalSelectContainer);
 
 	const timeGroup = DOM.append(scheduleRow, $('.automation-form-schedule-group.automation-form-time-group'));
-	DOM.append(timeGroup, $('span.automation-form-label', undefined, localize('automation.form.time', "Time")));
+	// allow-any-unicode-next-line
+	DOM.append(timeGroup, $('span.automation-form-label', undefined, localize('automation.form.time', "Время")));
 	const timeOptions = buildTimeOptions();
 	const initialTimeIndex = nearestTimeOptionIndex(state.hour, state.minute);
 	state.hour = timeOptions[initialTimeIndex].hour;
@@ -1057,7 +1112,8 @@ export function renderForm(
 		initialTimeIndex,
 		contextViewService,
 		defaultSelectBoxStyles,
-		{ ariaLabel: localize('automation.form.time', "Time"), useCustomDrawn },
+		// allow-any-unicode-next-line
+		{ ariaLabel: localize('automation.form.time', "Время"), useCustomDrawn },
 	));
 	const timeSelectContainer = DOM.append(timeGroup, $('.automation-form-schedule-select-container.automation-form-time-select-container'));
 	timeSelect.render(timeSelectContainer);
@@ -1068,14 +1124,16 @@ export function renderForm(
 	}));
 
 	const dayGroup = DOM.append(scheduleRow, $('.automation-form-schedule-group.automation-form-day-group'));
-	DOM.append(dayGroup, $('span.automation-form-label', undefined, localize('automation.form.day', "Day of week")));
+	// allow-any-unicode-next-line
+	DOM.append(dayGroup, $('span.automation-form-label', undefined, localize('automation.form.day', "День недели")));
 	const dayOptions: ISelectOptionItem[] = DAYS_OF_WEEK.map(d => ({ text: d }));
 	const daySelect = disposables.add(new SelectBox(
 		dayOptions,
 		Math.min(Math.max(state.day, 0), DAYS_OF_WEEK.length - 1),
 		contextViewService,
 		defaultSelectBoxStyles,
-		{ ariaLabel: localize('automation.form.day', "Day of week"), useCustomDrawn },
+		// allow-any-unicode-next-line
+		{ ariaLabel: localize('automation.form.day', "День недели"), useCustomDrawn },
 	));
 	const daySelectContainer = DOM.append(dayGroup, $('.automation-form-schedule-select-container'));
 	daySelect.render(daySelectContainer);
@@ -1084,7 +1142,7 @@ export function renderForm(
 	}));
 
 	const applyIntervalVisibility = () => {
-		const showTime = state.interval === 'daily' || state.interval === 'weekly';
+		const showTime = state.interval === 'daily' || state.interval === 'weekdays' || state.interval === 'weekly';
 		const showDay = state.interval === 'weekly';
 		timeGroup.style.display = showTime ? '' : 'none';
 		dayGroup.style.display = showDay ? '' : 'none';
@@ -1095,8 +1153,224 @@ export function renderForm(
 		applyIntervalVisibility();
 	}));
 
+	if (state.timeZoneId) {
+		const zoneCaption = DOM.append(formContent, $('div.automation-form-timezone-caption'));
+		// allow-any-unicode-next-line
+		zoneCaption.textContent = localize('automation.form.timeZone', "Часовой пояс: {0}", state.timeZoneId);
+	}
+
+	const deliveryRow = DOM.append(formContent, $('.automation-form-row'));
+	// allow-any-unicode-next-line
+	DOM.append(deliveryRow, $('span.automation-form-label', undefined, localize('automation.form.delivery', "Доставка")));
+	const deliveryOptions: { readonly value: 'arni' | 'telegram'; readonly label: string }[] = [
+		// allow-any-unicode-next-line
+		{ value: 'arni', label: localize('automation.delivery.arni', "Только в Arni") },
+		{ value: 'telegram', label: localize('automation.delivery.telegram', "Telegram") },
+	];
+	const deliveryIndex = Math.max(0, deliveryOptions.findIndex(item => item.value === state.delivery));
+	const deliverySelect = disposables.add(new SelectBox(
+		deliveryOptions.map(item => ({ text: item.label })),
+		deliveryIndex,
+		contextViewService,
+		defaultSelectBoxStyles,
+		// allow-any-unicode-next-line
+		{ ariaLabel: localize('automation.form.delivery', "Доставка"), useCustomDrawn },
+	));
+	const deliverySelectContainer = DOM.append(deliveryRow, $('.automation-form-schedule-select-container'));
+	deliverySelect.render(deliverySelectContainer);
+	const deliveryCaption = DOM.append(formContent, $('div.automation-form-delivery-caption'));
+	const telegramCaption = DOM.append(formContent, $('div.automation-form-telegram-caption'));
+	const telegramActions = DOM.append(formContent, $('.automation-form-telegram-actions'));
+	telegramActions.style.display = 'none';
+	const telegramService = instantiationService.invokeFunction(accessor => accessor.get(IArniTelegramService));
+	const openerService = instantiationService.invokeFunction(accessor => accessor.get(IOpenerService));
+	let telegramBinding: IArniTelegramState = { status: 'none', linkId: '', bindingId: '', name: '', url: '' };
+	let telegramBindWatch = 0;
+	let telegramBusy = false;
+	let telegramActionError = '';
+	const openTelegramButton = disposables.add(new Button(telegramActions, { ...defaultButtonStyles, secondary: true }));
+	// allow-any-unicode-next-line
+	openTelegramButton.label = localize('automation.telegram.open', "Открыть Telegram");
+	const confirmTelegramButton = disposables.add(new Button(telegramActions, defaultButtonStyles));
+	// allow-any-unicode-next-line
+	confirmTelegramButton.label = localize('automation.telegram.confirm', "Подтвердить привязку");
+	const unlinkTelegramButton = disposables.add(new Button(telegramActions, { ...defaultButtonStyles, secondary: true }));
+	// allow-any-unicode-next-line
+	unlinkTelegramButton.label = localize('automation.telegram.unlink', "Отвязать");
+	const telegramBindingReady = () => state.delivery !== 'telegram' || telegramBinding.status === 'active';
+	const applyTelegramBinding = (next: IArniTelegramState | undefined) => {
+		telegramActionError = '';
+		telegramBinding = {
+			status: next?.status?.trim() || 'none',
+			linkId: next?.linkId?.trim() || telegramBinding.linkId,
+			bindingId: next?.bindingId?.trim() || telegramBinding.bindingId,
+			name: next?.name ?? '',
+			url: next?.url ?? '',
+		};
+	};
+	const updateTelegramUi = () => {
+		const showTelegram = state.delivery === 'telegram';
+		telegramActions.style.display = showTelegram ? '' : 'none';
+		if (!showTelegram) {
+			// allow-any-unicode-next-line
+			deliveryCaption.textContent = localize('automation.delivery.local', "Сводка остаётся в Arni.");
+			telegramCaption.textContent = '';
+			revalidate();
+			return;
+		}
+		const target = telegramBinding.status === 'active' && telegramBinding.name
+			// allow-any-unicode-next-line
+			? localize('automation.delivery.target', "Краткая сводка будет отправлена в личный чат {0}.", telegramBinding.name)
+			// allow-any-unicode-next-line
+			: localize('automation.telegram.none', "Сначала привяжите личный чат Telegram.");
+		const folderNote = state.folderUri && !state.isQuickChat
+			// allow-any-unicode-next-line
+			? ` ${localize('automation.delivery.folder', "В сводке могут быть данные из выбранной папки.")}`
+			: '';
+		deliveryCaption.textContent = `${target}${folderNote}`;
+		if (telegramActionError) {
+			telegramCaption.textContent = telegramActionError;
+		} else if (telegramBinding.status === 'waiting') {
+			// allow-any-unicode-next-line
+			telegramCaption.textContent = localize('automation.telegram.waiting', "Откройте ссылку в личном чате, затем вернитесь сюда.");
+		} else if (telegramBinding.status === 'matched') {
+			// allow-any-unicode-next-line
+			telegramCaption.textContent = localize('automation.telegram.matched', "Найден аккаунт {0}. Подтвердите привязку.", telegramBinding.name || 'Telegram');
+		} else if (telegramBinding.status === 'active') {
+			telegramCaption.textContent = telegramBinding.name;
+		} else {
+			telegramCaption.textContent = '';
+		}
+		const showOpen = telegramBinding.status === 'none' || telegramBinding.status === 'waiting';
+		const showConfirm = telegramBinding.status === 'matched';
+		const showUnlink = telegramBinding.status === 'active';
+		openTelegramButton.element.style.display = showOpen ? '' : 'none';
+		confirmTelegramButton.element.style.display = showConfirm ? '' : 'none';
+		unlinkTelegramButton.element.style.display = showUnlink ? '' : 'none';
+		openTelegramButton.enabled = !telegramBusy;
+		confirmTelegramButton.enabled = !telegramBusy && !!telegramBinding.linkId;
+		unlinkTelegramButton.enabled = !telegramBusy;
+		revalidate();
+	};
+	const watchTelegramBinding = async (watch: number) => {
+		for (let i = 0; i < 40 && watch === telegramBindWatch && telegramBinding.status === 'waiting'; i++) {
+			await timeout(3000);
+			if (disposables.isDisposed || watch !== telegramBindWatch || telegramBinding.status !== 'waiting') {
+				return;
+			}
+			try {
+				const next = await telegramService.getBinding();
+				if (disposables.isDisposed || watch !== telegramBindWatch) {
+					return;
+				}
+				if (next.status === 'matched' || next.status === 'active') {
+					applyTelegramBinding(next);
+					updateTelegramUi();
+					return;
+				}
+			} catch {
+				return;
+			}
+		}
+	};
+	const loadTelegramBinding = async () => {
+		if (state.delivery !== 'telegram' || disposables.isDisposed) {
+			return;
+		}
+		try {
+			applyTelegramBinding(await telegramService.getBinding());
+		} catch (error) {
+			telegramActionError = error instanceof Error ? error.message : String(error);
+			logService.warn('[AutomationDialog] Failed to load Telegram binding.', error);
+		}
+		updateTelegramUi();
+	};
+	disposables.add(openTelegramButton.onDidClick(() => {
+		void (async () => {
+			telegramBusy = true;
+			updateTelegramUi();
+			try {
+				const next = await telegramService.startLink();
+				applyTelegramBinding(next);
+				updateTelegramUi();
+				if (next.url) {
+					const validated = tryValidateArniTelegramLink(next.url);
+					if (!validated.ok) {
+						throw new Error(validated.error);
+					}
+					// Skip trusted-domain prompt: link already validated as Telegram-only (Arni Lite parity).
+					await openerService.open(next.url, { openExternal: true, skipValidation: true });
+				}
+				const watch = ++telegramBindWatch;
+				void watchTelegramBinding(watch);
+			} catch (error) {
+				telegramActionError = error instanceof Error ? error.message : String(error);
+				logService.warn('[AutomationDialog] Failed to start Telegram link.', error);
+			} finally {
+				telegramBusy = false;
+				updateTelegramUi();
+			}
+		})();
+	}));
+	disposables.add(confirmTelegramButton.onDidClick(() => {
+		void (async () => {
+			if (!telegramBinding.linkId) {
+				return;
+			}
+			telegramBusy = true;
+			updateTelegramUi();
+			try {
+				applyTelegramBinding(await telegramService.confirm(telegramBinding.linkId));
+			} catch (error) {
+				telegramActionError = error instanceof Error ? error.message : String(error);
+				logService.warn('[AutomationDialog] Failed to confirm Telegram binding.', error);
+			} finally {
+				telegramBusy = false;
+				updateTelegramUi();
+			}
+		})();
+	}));
+	disposables.add(unlinkTelegramButton.onDidClick(() => {
+		void (async () => {
+			telegramBusy = true;
+			updateTelegramUi();
+			try {
+				await telegramService.unlink();
+				telegramBindWatch++;
+				telegramActionError = '';
+				telegramBinding = { status: 'none', linkId: '', bindingId: '', name: '', url: '' };
+			} catch (error) {
+				telegramActionError = error instanceof Error ? error.message : String(error);
+				logService.warn('[AutomationDialog] Failed to unlink Telegram binding.', error);
+			} finally {
+				telegramBusy = false;
+				updateTelegramUi();
+			}
+		})();
+	}));
+	updateTelegramUi();
+	if (state.delivery === 'telegram') {
+		void loadTelegramBinding();
+	}
+	disposables.add(deliverySelect.onDidSelect(e => {
+		state.delivery = deliveryOptions[e.index].value;
+		updateTelegramUi();
+		if (state.delivery === 'telegram') {
+			void loadTelegramBinding();
+		} else {
+			telegramBindWatch++;
+		}
+	}));
+
 	// The picker is authoritative for the session type
 	const isolationModel = new AutomationIsolationModel(state);
+	disposables.add(autorun(reader => {
+		isolationModel.folderUriObs.read(reader);
+		isolationModel.isQuickChatObs.read(reader);
+		if (state.delivery === 'telegram') {
+			updateTelegramUi();
+		}
+	}));
 	const workspaceControlsVisible = derived(reader => !isolationModel.isQuickChatObs.read(reader) && isolationModel.folderUriObs.read(reader) !== undefined);
 	const sessionTypePicker = disposables.add(instantiationService.createInstance(MobileSessionTypePicker, constObservable<ISession | undefined>(undefined), { persistSelection: false, telemetrySource: 'AutomationSessionTypePicker' }));
 	sessionTypePicker.setQuickChatSource(isolationModel.isQuickChatObs);
@@ -1215,7 +1489,8 @@ export function renderForm(
 
 	const promptSection = DOM.append(formContent, $('.automation-prompt-section'));
 	const promptRow = DOM.append(promptSection, $('.automation-form-row'));
-	DOM.append(promptRow, $('span.automation-form-label', undefined, localize('automation.form.prompt', "Prompt")));
+	// allow-any-unicode-next-line
+	DOM.append(promptRow, $('span.automation-form-label', undefined, localize('automation.form.prompt', "Промпт")));
 	const promptHost = DOM.append(promptRow, $('.automation-form-prompt-host.interactive-session'));
 	const editorOverflowWidgetsDomNode = layoutService.getContainer(DOM.getWindow(promptHost)).appendChild($('.chat-editor-overflow.automation-dialog-editor-overflow.monaco-editor'));
 	disposables.add(toDisposable(() => editorOverflowWidgetsDomNode.remove()));
@@ -1352,7 +1627,8 @@ export function renderForm(
 		scopedInstantiationService.createInstance(ChatInputPart, ChatAgentLocation.Chat, chatInputOptions, chatInputStyles, false),
 	);
 	chatInput.render(promptHost, initialPrompt, stubWidget as IChatWidget);
-	chatInput.inputEditor.updateOptions({ placeholder: localize('automation.form.prompt.placeholder', "Describe what you want to automate") });
+	// allow-any-unicode-next-line
+	chatInput.inputEditor.updateOptions({ placeholder: localize('automation.form.prompt.placeholder', "Опишите, что нужно автоматизировать") });
 	disposables.add(scopedInstantiationService.createInstance(AutomationInputCompletions, chatInput.inputEditor));
 	const targetHint = DOM.append(promptSection, $('.automation-target-hint'));
 	const targetHintMessage = DOM.append(targetHint, $('span.automation-target-hint-message', {
@@ -1361,7 +1637,8 @@ export function renderForm(
 	}));
 	const chooseWorkspaceContainer = DOM.append(targetHint, $('span.automation-target-hint-action'));
 	disposables.add(instantiationService.createInstance(Link, chooseWorkspaceContainer, {
-		label: localize('automation.form.chooseWorkspace', "Choose Workspace"),
+		// allow-any-unicode-next-line
+		label: localize('automation.form.chooseWorkspace', "Выбрать рабочую область"),
 		href: '#',
 	}, {
 		opener: () => workspacePicker.showPicker(),
@@ -1384,7 +1661,8 @@ export function renderForm(
 	const sessionConfigurationRow = DOM.append(promptSection, $('.automation-form-row'));
 	const sessionConfigurationLabel = DOM.append(sessionConfigurationRow, $('span.automation-form-label', {
 		id: 'automation-session-configuration-label',
-	}, localize('automation.form.sessionConfiguration', "Session configuration")));
+		// allow-any-unicode-next-line
+	}, localize('automation.form.sessionConfiguration', "Конфигурация сессии")));
 	const sessionConfiguration = DOM.append(sessionConfigurationRow, $('.automation-session-configuration', {
 		role: 'group',
 		'aria-labelledby': sessionConfigurationLabel.id,
@@ -1395,13 +1673,15 @@ export function renderForm(
 		sessionConfigContainer,
 		scopedInstantiationService,
 		compactModelPicker,
-		localize('automation.form.sessionConfigurationOptions', "Session configuration options"),
+		// allow-any-unicode-next-line
+		localize('automation.form.sessionConfigurationOptions', "Параметры конфигурации сессии"),
 	));
 	const sessionControlsContainer = DOM.append(sessionConfiguration, $('.automation-session-controls'));
 	const sessionControlsToolbar = disposables.add(createNewSessionControlToolbar(
 		sessionControlsContainer,
 		scopedInstantiationService,
-		localize('automation.form.sessionControls', "Session controls"),
+		// allow-any-unicode-next-line
+		localize('automation.form.sessionControls', "Элементы управления сессией"),
 	));
 	const sessionConfigLayout = disposables.add(new ChatInputPickerResponsiveLayout('AutomationDialog.sessionConfig', sessionConfigContainer, {
 		getItems: () => getAutomationSessionToolbarResponsiveItems(sessionConfigToolbar, compactModelPicker),
@@ -1437,9 +1717,11 @@ export function renderForm(
 			container.setAttribute('aria-busy', String(pending));
 		}
 		sessionConfigurationUnavailable.textContent = pending
-			? localize('automation.form.sessionConfigurationLoading', "Loading session configuration…")
+			// allow-any-unicode-next-line
+			? localize('automation.form.sessionConfigurationLoading', "Загрузка конфигурации сессии…")
 			: availability === 'unavailable'
-				? localize('automation.form.sessionConfigurationUnavailable', "Session configuration unavailable")
+				// allow-any-unicode-next-line
+				? localize('automation.form.sessionConfigurationUnavailable', "Конфигурация сессии недоступна")
 				: '';
 	}));
 
@@ -1471,7 +1753,8 @@ export function renderForm(
 	disposables.add(resizeObserver.observe(promptHost));
 
 	const enabledRow = DOM.append(formContent, $('.automation-form-row.automation-form-checkbox-row'));
-	const enabledLabelText = localize('automation.form.enabled', "Enabled (the scheduler runs this automation when due)");
+	// allow-any-unicode-next-line
+	const enabledLabelText = localize('automation.form.enabled', "Включено (планировщик запускает эту автоматизацию по расписанию)");
 	const enabledCheckbox = disposables.add(new Checkbox(enabledLabelText, state.enabled, defaultCheckboxStyles));
 	DOM.append(enabledRow, enabledCheckbox.domNode);
 	const enabledLabel = DOM.append(enabledRow, $('span.automation-form-checkbox-label', undefined, enabledLabelText));
@@ -1497,6 +1780,7 @@ export function renderForm(
 		getPrompt: () => chatInput.inputEditor.getValue(),
 		getSessionConfiguration: token => automationSessionDraftSynchronizer.getSessionConfiguration(token),
 		getBranch: () => isolationModel.persistedBranch,
+		isTelegramBindingReady: telegramBindingReady,
 		waitForAutomationSessionSync: token => {
 			updateAutomationSessionTarget();
 			return automationSessionDraftSynchronizer.waitForSync(token);
@@ -1507,7 +1791,8 @@ export function renderForm(
 			form.classList.toggle('saving', saving);
 			if (saving) {
 				DOM.show(saveStatus);
-				saveStatus.textContent = localize('automation.form.saving', "Saving automation…");
+				// allow-any-unicode-next-line
+				saveStatus.textContent = localize('automation.form.saving', "Сохранение автоматизации…");
 			} else {
 				DOM.hide(saveStatus);
 				saveStatus.textContent = '';
@@ -1576,25 +1861,35 @@ export function updateSaveButtonState(
 	form: HTMLElement,
 	getPrompt: () => string,
 	getBranch: () => string | undefined,
+	isTelegramBindingReady: () => boolean = () => true,
 ): void {
 	validation.nameError = state.name.trim() === ''
-		? localize('automation.form.nameRequired', "Name is required.")
+		// allow-any-unicode-next-line
+		? localize('automation.form.nameRequired', "Укажите название.")
 		: undefined;
 	validation.promptError = getPrompt().trim() === ''
-		? localize('automation.form.promptRequired', "Prompt is required.")
+		// allow-any-unicode-next-line
+		? localize('automation.form.promptRequired', "Укажите промпт.")
 		: undefined;
 	validation.folderError = !state.folderUri
 		&& !state.isQuickChat
-		? localize('automation.form.folderRequired', "Workspace folder is required.")
+		// allow-any-unicode-next-line
+		? localize('automation.form.folderRequired', "Нужна папка рабочей области.")
 		: undefined;
 	validation.sessionTypeError = !state.sessionTypeId || (state.isQuickChat && !state.providerId)
-		? localize('automation.form.sessionTypeRequired', "Session type is required.")
+		// allow-any-unicode-next-line
+		? localize('automation.form.sessionTypeRequired', "Нужен тип сессии.")
 		: undefined;
 	validation.branchError = !state.isQuickChat && state.isolationMode === 'worktree' && !getBranch()
-		? localize('automation.form.branchRequired', "A branch is required for Worktree isolation.")
+		// allow-any-unicode-next-line
+		? localize('automation.form.branchRequired', "Для изоляции в worktree нужна ветка.")
+		: undefined;
+	validation.telegramError = state.delivery === 'telegram' && !isTelegramBindingReady()
+		// allow-any-unicode-next-line
+		? localize('automation.telegram.none', "Сначала привяжите личный чат Telegram.")
 		: undefined;
 
-	const valid = !validation.nameError && !validation.promptError && !validation.folderError && !validation.sessionTypeError && !validation.branchError;
+	const valid = !validation.nameError && !validation.promptError && !validation.folderError && !validation.sessionTypeError && !validation.branchError && !validation.telegramError;
 	if (saveButton) {
 		saveButton.enabled = valid;
 	}
@@ -1626,8 +1921,10 @@ export class AutomationsWorkspacePicker extends WorkspacePicker {
 		const items = super._buildItems();
 		const noWorkspace: IActionListItem<IWorkspacePickerItem> = {
 			kind: ActionListItemKind.Action,
-			label: localize('automation.form.noWorkspace', "No workspace"),
-			description: localize('automation.form.noWorkspace.description', "Run without a backing workspace"),
+			// allow-any-unicode-next-line
+			label: localize('automation.form.noWorkspace', "Без папки"),
+			// allow-any-unicode-next-line
+			description: localize('automation.form.noWorkspace.description', "Запуск без рабочей области"),
 			group: { title: '', icon: Codicon.commentDiscussion },
 			item: {
 				checked: this.targetModel?.isQuickChat || undefined,
@@ -1657,13 +1954,17 @@ export class AutomationsWorkspacePicker extends WorkspacePicker {
 		const workspace = this.selectedResolved?.workspace;
 		const noWorkspace = this.targetModel?.isQuickChat === true;
 		const label = noWorkspace
-			? localize('automation.form.noWorkspace', "No workspace")
-			: workspace?.label ?? localize('automation.form.selectWorkspace', "Select workspace");
+			// allow-any-unicode-next-line
+			? localize('automation.form.noWorkspace', "Без папки")
+			// allow-any-unicode-next-line
+			: workspace?.label ?? localize('automation.form.selectWorkspace', "Выберите рабочую область");
 		const icon = noWorkspace ? Codicon.commentDiscussion : workspace?.icon ?? Codicon.project;
 
 		trigger.setAttribute('aria-label', workspace || noWorkspace
-			? localize('automation.form.workspacePicker.selectedAriaLabel', "Automation target, {0}", label)
-			: localize('automation.form.workspacePicker.pickAriaLabel', "Pick a workspace for this automation"));
+			// allow-any-unicode-next-line
+			? localize('automation.form.workspacePicker.selectedAriaLabel', "Цель автоматизации, {0}", label)
+			// allow-any-unicode-next-line
+			: localize('automation.form.workspacePicker.pickAriaLabel', "Выберите рабочую область для этой автоматизации"));
 
 		const renderedIcon = DOM.append(trigger, renderIcon(icon));
 		renderedIcon.setAttribute('aria-hidden', 'true');

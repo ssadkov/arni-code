@@ -5,10 +5,12 @@
 
 import { IStorageService } from '../../../../platform/storage/common/storage.js';
 import { BrowserStorageService } from '../../../../workbench/services/storage/browser/storageService.js';
+import { IAutomationAccountScopeService } from '../common/automationAccountScopeService.js';
 import { IAutomationStorageCompareAndSwapResult, IAutomationStorageService } from '../common/automationStorageService.js';
 
 /**
  * Uses an IndexedDB transaction so automation writes remain atomic across browser tabs.
+ * Ledger keys are remapped to the signed-in Arni account when account scope is available.
  */
 export class BrowserAutomationStorageService implements IAutomationStorageService {
 
@@ -18,6 +20,7 @@ export class BrowserAutomationStorageService implements IAutomationStorageServic
 
 	constructor(
 		@IStorageService storageService: IStorageService,
+		@IAutomationAccountScopeService private readonly accountScope: IAutomationAccountScopeService,
 	) {
 		if (!(storageService instanceof BrowserStorageService)) {
 			throw new Error('Browser automation storage requires BrowserStorageService.');
@@ -26,10 +29,26 @@ export class BrowserAutomationStorageService implements IAutomationStorageServic
 	}
 
 	async read(key: string): Promise<string | undefined> {
-		return this.storageService.getApplicationStorageValue(key);
+		const resolved = this.accountScope.resolveStorageKey(key);
+		if (resolved === undefined) {
+			return undefined;
+		}
+		return this.readPhysical(resolved);
 	}
 
 	async compareAndSwap(key: string, expectedValue: string | undefined, newValue: string): Promise<IAutomationStorageCompareAndSwapResult> {
+		const resolved = this.accountScope.resolveStorageKey(key);
+		if (resolved === undefined) {
+			return { swapped: false, currentValue: undefined };
+		}
+		return this.compareAndSwapPhysical(resolved, expectedValue, newValue);
+	}
+
+	async readPhysical(key: string): Promise<string | undefined> {
+		return this.storageService.getApplicationStorageValue(key);
+	}
+
+	async compareAndSwapPhysical(key: string, expectedValue: string | undefined, newValue: string): Promise<IAutomationStorageCompareAndSwapResult> {
 		return this.storageService.compareAndSwapApplicationStorage(key, expectedValue, newValue);
 	}
 }

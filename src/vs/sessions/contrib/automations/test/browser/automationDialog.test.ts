@@ -163,6 +163,8 @@ function createFormState(overrides?: Partial<IFormState>): IFormState {
 		hour: 9,
 		minute: 0,
 		day: 1,
+		timeZoneId: undefined,
+		delivery: 'arni',
 		isQuickChat: false,
 		folderUri: FOLDER,
 		providerId: 'default-copilot',
@@ -1100,6 +1102,7 @@ suite('Automation branch picker', () => {
 			folderError: undefined,
 			sessionTypeError: undefined,
 			branchError: undefined,
+			telegramError: undefined,
 		};
 		const form = document.createElement('form');
 
@@ -1118,6 +1121,7 @@ suite('Automation branch picker', () => {
 			folderError: undefined,
 			sessionTypeError: undefined,
 			branchError: undefined,
+			telegramError: undefined,
 		};
 		const form = document.createElement('form');
 
@@ -1137,6 +1141,7 @@ suite('Automation branch picker', () => {
 				folderError: undefined,
 				sessionTypeError: undefined,
 				branchError: undefined,
+				telegramError: undefined,
 			},
 			missingTarget: {
 				nameError: undefined,
@@ -1144,8 +1149,28 @@ suite('Automation branch picker', () => {
 				folderError: undefined,
 				sessionTypeError: 'Session type is required.',
 				branchError: undefined,
+				telegramError: undefined,
 			},
 		});
+	});
+
+	test('blocks save until Telegram binding is active', () => {
+		const state = createFormState({ delivery: 'telegram', isolationMode: 'workspace' });
+		const validation: IValidationState = {
+			nameError: undefined,
+			promptError: undefined,
+			folderError: undefined,
+			sessionTypeError: undefined,
+			branchError: undefined,
+			telegramError: undefined,
+		};
+		const form = document.createElement('form');
+
+		updateSaveButtonState(undefined, state, validation, form, () => 'prompt', () => undefined, () => false);
+		assert.strictEqual(validation.telegramError, 'Link a private Telegram chat first.');
+
+		updateSaveButtonState(undefined, state, validation, form, () => 'prompt', () => undefined, () => true);
+		assert.strictEqual(validation.telegramError, undefined);
 	});
 
 	test('allows workspace-backed legacy targets without a provider id', () => {
@@ -1156,6 +1181,7 @@ suite('Automation branch picker', () => {
 			folderError: undefined,
 			sessionTypeError: undefined,
 			branchError: undefined,
+			telegramError: undefined,
 		};
 
 		updateSaveButtonState(undefined, state, validation, document.createElement('form'), () => 'prompt', () => undefined);
@@ -1166,6 +1192,7 @@ suite('Automation branch picker', () => {
 			folderError: undefined,
 			sessionTypeError: undefined,
 			branchError: undefined,
+			telegramError: undefined,
 		});
 	});
 

@@ -17,6 +17,12 @@ export const CHAT_AUTOMATIONS_RUN_TIMEOUT_MINUTES_SETTING = 'chat.automations.ru
 /** Default for {@link CHAT_AUTOMATIONS_RUN_TIMEOUT_MINUTES_SETTING}. */
 export const DEFAULT_AUTOMATIONS_RUN_TIMEOUT_MINUTES = 30;
 
+/**
+ * When enabled on Windows, closing the last window hides Arni to the tray so
+ * scheduled automations and Agent Host keep running. Quit fully from the tray menu.
+ */
+export const CHAT_AUTOMATIONS_KEEP_RUNNING_IN_BACKGROUND_SETTING = 'chat.automations.keepRunningInBackground';
+
 /** Context key mirroring {@link CHAT_AUTOMATIONS_ENABLED_SETTING}, for `when` clauses on menus/commands. */
 export const ChatAutomationsEnabledContext = new RawContextKey<boolean>('chatAutomationsEnabled', false, {
 	type: 'boolean',

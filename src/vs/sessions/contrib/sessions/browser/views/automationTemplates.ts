@@ -16,26 +16,34 @@ export interface IAutomationTemplate {
 export const AUTOMATION_TEMPLATES: readonly IAutomationTemplate[] = [
 	{
 		id: 'issue-triage',
-		name: localize('automationTemplate.issueTriage.name', "Issue triage"),
-		prompt: localize('automationTemplate.issueTriage.prompt', "Review new issues, group duplicates, and suggest labels."),
+		// allow-any-unicode-next-line
+		name: localize('automationTemplate.issueTriage.name', "Разбор задач"),
+		// allow-any-unicode-next-line
+		prompt: localize('automationTemplate.issueTriage.prompt', "Просмотрите новые задачи, сгруппируйте дубликаты и предложите метки."),
 		schedule: { interval: 'daily', scheduleHour: 9, scheduleMinute: 0, scheduleDay: 0 },
 	},
 	{
 		id: 'pull-request-review',
-		name: localize('automationTemplate.pullRequestReview.name', "Pull request review"),
-		prompt: localize('automationTemplate.pullRequestReview.prompt', "Review recent changes for correctness, missing tests, and regressions."),
+		// allow-any-unicode-next-line
+		name: localize('automationTemplate.pullRequestReview.name', "Проверка pull request"),
+		// allow-any-unicode-next-line
+		prompt: localize('automationTemplate.pullRequestReview.prompt', "Проверьте недавние изменения на корректность, отсутствие тестов и регрессии."),
 		schedule: { interval: 'daily', scheduleHour: 9, scheduleMinute: 0, scheduleDay: 0 },
 	},
 	{
 		id: 'dependency-audit',
-		name: localize('automationTemplate.dependencyAudit.name', "Dependency audit"),
-		prompt: localize('automationTemplate.dependencyAudit.prompt', "Check dependencies and summarize recommended updates."),
+		// allow-any-unicode-next-line
+		name: localize('automationTemplate.dependencyAudit.name', "Аудит зависимостей"),
+		// allow-any-unicode-next-line
+		prompt: localize('automationTemplate.dependencyAudit.prompt', "Проверьте зависимости и кратко опишите рекомендуемые обновления."),
 		schedule: { interval: 'weekly', scheduleHour: 9, scheduleMinute: 0, scheduleDay: 1 },
 	},
 	{
 		id: 'release-notes',
-		name: localize('automationTemplate.releaseNotes.name', "Release notes"),
-		prompt: localize('automationTemplate.releaseNotes.prompt', "Draft release notes from the week's merged changes."),
+		// allow-any-unicode-next-line
+		name: localize('automationTemplate.releaseNotes.name', "Заметки о релизе"),
+		// allow-any-unicode-next-line
+		prompt: localize('automationTemplate.releaseNotes.prompt', "Подготовьте черновик заметок о релизе по изменениям, влитым за неделю."),
 		schedule: { interval: 'weekly', scheduleHour: 16, scheduleMinute: 0, scheduleDay: 5 },
 	},
 ];

@@ -1380,6 +1380,7 @@ export class AgentSideEffects extends Disposable {
 						...this._chatContext(sessionChannel, channel),
 						clientTelemetryContext: clientContext,
 						agentMergeTurn: resumedTurn.message.origin.kind === MessageKind.SystemNotification && isAgentMergeMessage(resumedTurn.message),
+						automationTurn: resumedTurn.message.origin.kind === MessageKind.Automation,
 					},
 					clientId,
 					clientContext.clientType,
@@ -1705,6 +1706,7 @@ export class AgentSideEffects extends Disposable {
 				...chatContext,
 				clientTelemetryContext: clientContext,
 				agentMergeTurn: message.origin.kind === MessageKind.SystemNotification && isAgentMergeMessage(message),
+				automationTurn: message.origin.kind === MessageKind.Automation,
 			};
 
 			const selectionUpdates: Promise<void>[] = [];

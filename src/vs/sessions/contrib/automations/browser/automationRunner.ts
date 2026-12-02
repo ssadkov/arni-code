@@ -6,6 +6,7 @@
 import { DeferredPromise } from '../../../../base/common/async.js';
 import { CancellationToken } from '../../../../base/common/cancellation.js';
 import { derived, waitForState } from '../../../../base/common/observable.js';
+import { URI } from '../../../../base/common/uri.js';
 import { localize } from '../../../../nls.js';
 import { ILogService } from '../../../../platform/log/common/log.js';
 import { INotificationService } from '../../../../platform/notification/common/notification.js';
@@ -14,9 +15,11 @@ import { AutomationRunTrigger, IAutomationDescriptor, IAutomationRun } from '../
 import { IAutomationRunDispatch, IAutomationRunner, IAutomationRunOperation } from '../../../../workbench/contrib/chat/common/automations/automationRunner.js';
 import { IAutomationService } from '../../../../workbench/contrib/chat/common/automations/automationService.js';
 import { publishAutomationRun, publishAutomationRunError } from '../../../../workbench/contrib/chat/common/automations/automationTelemetry.js';
+import { IChatService } from '../../../../workbench/contrib/chat/common/chatService/chatService.js';
 import { ISession, SessionStatus } from '../../../services/sessions/common/session.js';
 import { ICreateNewSessionOptions, ISendRequestOptions, ISessionsManagementService } from '../../../services/sessions/common/sessionsManagement.js';
 import { IAutomationSessionConfiguration } from '../../../services/sessions/common/sessionsProvider.js';
+import { IArniTelegramService } from './arniTelegramService.js';
 
 /** Sessions-layer runner. Never throws; failures are recorded on the run row. */
 export class AutomationRunner implements IAutomationRunner {
@@ -29,6 +32,8 @@ export class AutomationRunner implements IAutomationRunner {
 		@ILogService private readonly logService: ILogService,
 		@ITelemetryService private readonly telemetryService: ITelemetryService,
 		@INotificationService private readonly notificationService: INotificationService,
+		@IArniTelegramService private readonly telegramService: IArniTelegramService,
+		@IChatService private readonly chatService: IChatService,
 	) { }
 
 	runOnce(
@@ -151,6 +156,15 @@ export class AutomationRunner implements IAutomationRunner {
 							forwardCancellation();
 						}
 						await claim.externalDispatch.whenCompleted;
+						if (automation.delivery === 'telegram') {
+							const completedRun = this.automationService.runs.get().find(run => run.id === claim.run.id);
+							if (completedRun?.status === 'completed') {
+								const session = sessionResource
+									? this.sessionsManagementService.getSession(URI.parse(sessionResource))
+									: undefined;
+								await this._deliverTelegramSummary(automation, claim.run.id, session, completedRun.completedAt ?? new Date().toISOString());
+							}
+						}
 					} finally {
 						cancellationListener?.dispose();
 					}
@@ -231,10 +245,14 @@ export class AutomationRunner implements IAutomationRunner {
 				throw new Error(localize('automationRunner.sessionFailed', "Agent session failed."));
 			}
 
+			const completedAt = new Date().toISOString();
 			await this.automationService.updateRun(runId, {
 				status: 'completed',
-				completedAt: new Date().toISOString(),
+				completedAt,
 			});
+			if (automation.delivery === 'telegram' && session) {
+				await this._deliverTelegramSummary(automation, runId, session, completedAt);
+			}
 			publishAutomationRun(this.telemetryService, { trigger, automation, success: true, durationMs: Date.now() - startTimeMs });
 		} catch (err) {
 			if (runId && token.isCancellationRequested) {
@@ -277,5 +295,56 @@ export class AutomationRunner implements IAutomationRunner {
 		} catch (err) {
 			this.logService.error(`[AutomationRunner] error recording cancellation for ${automation.id}`, err);
 		}
+	}
+
+	/** Best-effort Telegram delivery; never fails the automation run status. */
+	private async _deliverTelegramSummary(automation: IAutomationDescriptor, runId: string, session: ISession | undefined, completedAt: string): Promise<void> {
+		try {
+			const binding = await this.telegramService.getBinding();
+			if (binding.status !== 'active' || !binding.bindingId) {
+				this.logService.warn(`[AutomationRunner] Telegram delivery skipped for ${automation.id}: binding is not active.`);
+				return;
+			}
+			const reply = session ? this._readAssistantReply(session) : '';
+			const when = formatAutomationLocalTime(completedAt, automation.schedule.timeZoneId);
+			const text = this.telegramService.buildSummary(automation.name, when, reply);
+			const result = await this.telegramService.deliver(runId, binding.bindingId, text);
+			if (result.status && result.status !== 'sent' && result.status !== 'ok') {
+				this.logService.warn(`[AutomationRunner] Telegram delivery for ${automation.id} returned status=${result.status}${result.error ? `: ${result.error}` : ''}`);
+			}
+		} catch (error) {
+			this.logService.warn(`[AutomationRunner] Telegram delivery failed for ${automation.id}`, error);
+		}
+	}
+
+	private _readAssistantReply(session: ISession): string {
+		try {
+			const chatResource = session.mainChat.get().resource;
+			const model = this.chatService.getSession(chatResource);
+			const requests = model?.getRequests() ?? [];
+			for (let i = requests.length - 1; i >= 0; i--) {
+				const response = requests[i]?.response;
+				const markdown = response?.response?.toString?.() ?? response?.entireResponse?.toString?.();
+				const text = typeof markdown === 'string' ? markdown.trim() : '';
+				if (text) {
+					return text;
+				}
+			}
+		} catch (error) {
+			this.logService.warn('[AutomationRunner] Could not read automation reply text for Telegram delivery.', error);
+		}
+		return '';
+	}
+}
+
+function formatAutomationLocalTime(iso: string, timeZoneId: string | undefined): string {
+	const date = new Date(iso);
+	if (Number.isNaN(date.getTime())) {
+		return '';
+	}
+	try {
+		return date.toLocaleString(undefined, timeZoneId ? { timeZone: timeZoneId } : undefined);
+	} catch {
+		return date.toLocaleString();
 	}
 }

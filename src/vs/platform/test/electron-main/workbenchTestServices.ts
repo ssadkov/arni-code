@@ -41,6 +41,8 @@ export class TestLifecycleMainService implements ILifecycleMainService {
 
 	phase = LifecycleMainPhase.Ready;
 
+	cancelPendingWindowClose(windowId: number): void { }
+	setWindowCloseInterceptor(interceptor: ((window: ICodeWindow) => boolean) | undefined): void { }
 	registerWindow(window: ICodeWindow): void { }
 	registerAuxWindow(auxWindow: IAuxiliaryWindow): void { }
 	async reload(window: ICodeWindow, cli?: NativeParsedArgs): Promise<void> { }

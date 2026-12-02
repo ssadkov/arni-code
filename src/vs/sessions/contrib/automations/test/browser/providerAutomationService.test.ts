@@ -18,8 +18,9 @@ import { NullTelemetryService } from '../../../../../platform/telemetry/common/t
 import { ISessionsProvidersChangeEvent, ISessionsProvidersService } from '../../../../services/sessions/browser/sessionsProvidersService.js';
 import { IAutomation, IAutomationSnapshotImportResult, ISessionsProvider } from '../../../../services/sessions/common/sessionsProvider.js';
 import { AutomationActiveRunError, AutomationCatalogueState } from '../../../../../workbench/contrib/chat/common/automations/automationService.js';
-import { AutomationStore } from '../../browser/automationService.js';
+import { AutomationStore, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE } from '../../browser/automationService.js';
 import { ProviderAutomationService } from '../../browser/providerAutomationService.js';
+import { IAutomationAccountScopeService } from '../../common/automationAccountScopeService.js';
 import { AUTOMATION_STORAGE_KEY, IAutomationStorageService, providerAutomationStorageKey } from '../../common/automationStorageService.js';
 import { TestAutomationStorageService } from './automationTestUtils.js';
 
@@ -164,23 +165,23 @@ suite('ProviderAutomationService', () => {
 		let providerStore: AutomationStore;
 		switch (providerFailure) {
 			case 'staleRunRecovery':
-				providerStore = new FailingStaleRunRecoveryAutomationStore(storageKey, storage, new NullLogService(), NullTelemetryService, automationStorage);
+				providerStore = new FailingStaleRunRecoveryAutomationStore(storageKey, storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE);
 				break;
 			case 'migration':
-				providerStore = new PartiallyFailingMigrationAutomationStore(storageKey, storage, new NullLogService(), NullTelemetryService, automationStorage);
+				providerStore = new PartiallyFailingMigrationAutomationStore(storageKey, storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE);
 				break;
 			case 'transfer':
-				providerStore = new FailingTransferAutomationStore(storageKey, storage, new NullLogService(), NullTelemetryService, automationStorage);
+				providerStore = new FailingTransferAutomationStore(storageKey, storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE);
 				break;
 			case 'acknowledgement':
-				providerStore = new AcknowledgingMigrationAutomationStore(storageKey, storage, new NullLogService(), NullTelemetryService, automationStorage);
+				providerStore = new AcknowledgingMigrationAutomationStore(storageKey, storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE);
 				break;
 			case 'concurrentMigrationUpdate':
 			case 'concurrentMigrationDelete':
 			case 'concurrentMigrationRun':
 			case 'continuousMigrationUpdate': {
-				const mutatingStore = new ConcurrentlyMutatingMigrationAutomationStore(storageKey, storage, new NullLogService(), NullTelemetryService, automationStorage);
-				mutatingStore.legacyWriter = teardown.add(new AutomationStore(AUTOMATION_STORAGE_KEY, storage, new NullLogService(), NullTelemetryService, automationStorage));
+				const mutatingStore = new ConcurrentlyMutatingMigrationAutomationStore(storageKey, storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE);
+				mutatingStore.legacyWriter = teardown.add(new AutomationStore(AUTOMATION_STORAGE_KEY, storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 				if (providerFailure === 'concurrentMigrationUpdate') {
 					mutatingStore.mutation = 'update';
 				} else if (providerFailure === 'concurrentMigrationDelete') {
@@ -194,19 +195,19 @@ suite('ProviderAutomationService', () => {
 				break;
 			}
 			case 'concurrentTransferRun': {
-				const mutatingStore = new ConcurrentlyMutatingTransferAutomationStore(storageKey, storage, new NullLogService(), NullTelemetryService, automationStorage);
-				mutatingStore.legacyWriter = teardown.add(new AutomationStore(AUTOMATION_STORAGE_KEY, storage, new NullLogService(), NullTelemetryService, automationStorage));
+				const mutatingStore = new ConcurrentlyMutatingTransferAutomationStore(storageKey, storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE);
+				mutatingStore.legacyWriter = teardown.add(new AutomationStore(AUTOMATION_STORAGE_KEY, storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 				providerStore = mutatingStore;
 				break;
 			}
 			case 'destinationDeleteDuringRollback': {
-				const deletingStore = new DestinationDeletingTransferAutomationStore(storageKey, storage, new NullLogService(), NullTelemetryService, automationStorage);
-				deletingStore.destinationStore = teardown.add(new AutomationStore(AUTOMATION_STORAGE_KEY, storage, new NullLogService(), NullTelemetryService, automationStorage));
+				const deletingStore = new DestinationDeletingTransferAutomationStore(storageKey, storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE);
+				deletingStore.destinationStore = teardown.add(new AutomationStore(AUTOMATION_STORAGE_KEY, storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 				providerStore = deletingStore;
 				break;
 			}
 			default:
-				providerStore = new AutomationStore(storageKey, storage, new NullLogService(), NullTelemetryService, automationStorage);
+				providerStore = new AutomationStore(storageKey, storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE);
 		}
 		teardown.add(providerStore);
 		const provider = upcastPartial<ISessionsProvider>({
@@ -226,6 +227,7 @@ suite('ProviderAutomationService', () => {
 		instantiationService.stub(ILogService, new NullLogService());
 		instantiationService.stub(ITelemetryService, NullTelemetryService);
 		instantiationService.stub(IAutomationStorageService, automationStorage);
+		instantiationService.stub(IAutomationAccountScopeService, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE);
 		instantiationService.stub(ISessionsProvidersService, providers);
 		instantiationService.stub(IInstantiationService, instantiationService);
 		const providersSettled = observableValue('initialProvidersSettled', initialProvidersSettled);
@@ -252,7 +254,7 @@ suite('ProviderAutomationService', () => {
 			storage,
 			new NullLogService(),
 			NullTelemetryService,
-			automationStorage,
+			automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE,
 		));
 		store.setCatalogueState('loading');
 		addProvider(upcastPartial<ISessionsProvider>({ id: 'stateful-provider', order: 1, automations: store }));
@@ -329,8 +331,8 @@ suite('ProviderAutomationService', () => {
 
 	test('aggregates error, loading, and unavailable states independently of provider order', () => {
 		const { service, storage, automationStorage, addProvider } = createService();
-		const first = teardown.add(new MutableCatalogueAutomationStore('first', storage, new NullLogService(), NullTelemetryService, automationStorage));
-		const second = teardown.add(new MutableCatalogueAutomationStore('second', storage, new NullLogService(), NullTelemetryService, automationStorage));
+		const first = teardown.add(new MutableCatalogueAutomationStore('first', storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
+		const second = teardown.add(new MutableCatalogueAutomationStore('second', storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 		addProvider(upcastPartial<ISessionsProvider>({ id: 'first', order: 1, automations: first }));
 		addProvider(upcastPartial<ISessionsProvider>({ id: 'second', order: 2, automations: second }));
 		let observedState: AutomationCatalogueState = 'ready';
@@ -361,7 +363,7 @@ suite('ProviderAutomationService', () => {
 			storage,
 			new NullLogService(),
 			NullTelemetryService,
-			automationStorage,
+			automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE,
 		));
 		store.setCatalogueState('loading');
 		addProvider(upcastPartial<ISessionsProvider>({ id: 'loading-provider', order: 1, automations: store }));
@@ -400,7 +402,7 @@ suite('ProviderAutomationService', () => {
 
 	test('an unavailable remote catalogue does not block local automation operations', async () => {
 		const { service, providerStore, storage, automationStorage, addProvider } = createService();
-		const remote = teardown.add(new MutableCatalogueAutomationStore('remote', storage, new NullLogService(), NullTelemetryService, automationStorage));
+		const remote = teardown.add(new MutableCatalogueAutomationStore('remote', storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 		remote.setCatalogueState('unavailable');
 		addProvider(upcastPartial<ISessionsProvider>({ id: 'remote', order: 1, automations: remote }));
 
@@ -519,7 +521,7 @@ suite('ProviderAutomationService', () => {
 	test('allows unrelated edits while an active run defers storage migration', async () => {
 		const { service, providerStore, storage, automationStorage } = createService();
 		await service.waitForMigrationForTesting();
-		const legacy = teardown.add(new AutomationStore(AUTOMATION_STORAGE_KEY, storage, new NullLogService(), NullTelemetryService, automationStorage));
+		const legacy = teardown.add(new AutomationStore(AUTOMATION_STORAGE_KEY, storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 		const target = { kind: 'workspace', folderUri: FOLDER, providerId: PROVIDER_ID, sessionTypeId: SESSION_TYPE_ID, isolation: { kind: 'default' } } as const;
 		const created = await legacy.createAutomation({
 			name: 'Active',
@@ -1078,7 +1080,7 @@ suite('ProviderAutomationService', () => {
 		await service.startStaleRunRecovery('Recovered after restart.');
 
 		const activeProviderId = 'late-active-provider';
-		const activeStore = teardown.add(new AutomationStore(providerAutomationStorageKey(activeProviderId), storage, new NullLogService(), NullTelemetryService, automationStorage));
+		const activeStore = teardown.add(new AutomationStore(providerAutomationStorageKey(activeProviderId), storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 		const activeAutomation = await activeStore.createAutomation({
 			name: 'Active recovery',
 			prompt: 'prompt',
@@ -1091,7 +1093,7 @@ suite('ProviderAutomationService', () => {
 
 		service.stopStaleRunRecovery();
 		const inactiveProviderId = 'late-inactive-provider';
-		const inactiveStore = teardown.add(new AutomationStore(providerAutomationStorageKey(inactiveProviderId), storage, new NullLogService(), NullTelemetryService, automationStorage));
+		const inactiveStore = teardown.add(new AutomationStore(providerAutomationStorageKey(inactiveProviderId), storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 		const inactiveAutomation = await inactiveStore.createAutomation({
 			name: 'Inactive recovery',
 			prompt: 'prompt',
@@ -1115,7 +1117,7 @@ suite('ProviderAutomationService', () => {
 		const { service, storage, automationStorage, addProvider } = createService();
 		await service.startStaleRunRecovery('Recovered after restart.');
 		const providerId = 'late-migrating-provider';
-		const store = teardown.add(new MigrationDeferringAutomationStore(providerAutomationStorageKey(providerId), storage, new NullLogService(), NullTelemetryService, automationStorage));
+		const store = teardown.add(new MigrationDeferringAutomationStore(providerAutomationStorageKey(providerId), storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 		const automation = await store.createAutomation({
 			name: 'Late migration',
 			prompt: 'prompt',
@@ -1164,7 +1166,7 @@ suite('ProviderAutomationService', () => {
 		});
 		const { service, storage, automationStorage, addProvider } = createService(legacy);
 		const recovery = service.startStaleRunRecovery('Recovered after restart.');
-		const lateStore = teardown.add(new AutomationStore(providerAutomationStorageKey(lateProviderId), storage, new NullLogService(), NullTelemetryService, automationStorage));
+		const lateStore = teardown.add(new AutomationStore(providerAutomationStorageKey(lateProviderId), storage, new NullLogService(), NullTelemetryService, automationStorage, PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE));
 		addProvider(upcastPartial<ISessionsProvider>({ id: lateProviderId, order: 1, automations: lateStore }));
 
 		await recovery;

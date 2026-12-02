@@ -129,6 +129,18 @@ export interface ILifecycleMainService {
 	readonly onBeforeCloseWindow: Event<ICodeWindow>;
 
 	/**
+	 * Clears a pending close acknowledgment so the next user close goes through
+	 * unload again (used when the window is hidden to the tray instead of closed).
+	 */
+	cancelPendingWindowClose(windowId: number): void;
+
+	/**
+	 * When the interceptor returns true, the window close is fully handled by the
+	 * caller (for example hide-to-tray) and the renderer must NOT be unloaded.
+	 */
+	setWindowCloseInterceptor(interceptor: ((window: ICodeWindow) => boolean) | undefined): void;
+
+	/**
 	 * Make a `ICodeWindow` known to the lifecycle main service.
 	 */
 	registerWindow(window: ICodeWindow): void;
@@ -240,6 +252,7 @@ export class LifecycleMainService extends Disposable implements ILifecycleMainSe
 	private readonly windowToCloseRequest = new Set<number>();
 	private oneTimeListenerTokenGenerator = 0;
 	private windowCounter = 0;
+	private windowCloseInterceptor: ((window: ICodeWindow) => boolean) | undefined;
 
 	private pendingQuitPromise: Promise<boolean> | undefined = undefined;
 	private pendingQuitPromiseResolve: { (veto: boolean): void } | undefined = undefined;
@@ -418,6 +431,14 @@ export class LifecycleMainService extends Disposable implements ILifecycleMainSe
 		await barrier.wait();
 	}
 
+	cancelPendingWindowClose(windowId: number): void {
+		this.windowToCloseRequest.delete(windowId);
+	}
+
+	setWindowCloseInterceptor(interceptor: ((window: ICodeWindow) => boolean) | undefined): void {
+		this.windowCloseInterceptor = interceptor;
+	}
+
 	registerWindow(window: ICodeWindow): void {
 		const windowListeners = new DisposableStore();
 
@@ -441,6 +462,14 @@ export class LifecycleMainService extends Disposable implements ILifecycleMainSe
 
 			// Otherwise prevent unload and handle it from window
 			e.preventDefault();
+
+			// Hide-to-tray must run before unload: unloading freezes the workbench while
+			// the BrowserWindow stays alive, so restore from tray leaves a dead UI.
+			if (!this._quitRequested && this.windowCloseInterceptor?.(window)) {
+				this.trace(`Lifecycle#window.on('close') - intercepted (window ID ${window.id})`);
+				return;
+			}
+
 			this.unload(window, UnloadReason.CLOSE).then(veto => {
 				if (veto) {
 					this.windowToCloseRequest.delete(windowId);

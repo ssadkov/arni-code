@@ -5,6 +5,7 @@
 
 import type { PermissionResult, PermissionUpdate } from '@anthropic-ai/claude-agent-sdk';
 import { URI } from '../../../../base/common/uri.js';
+import { AUTOMATION_BACKGROUND_TOOL_DENIED_MESSAGE, isAutomationBackgroundToolAllowed } from '../../common/automationBackgroundTools.js';
 import type { IAgentServerToolHost } from '../../common/agentServerTools.js';
 import { ClaudePermissionMode, ClaudeSessionConfigKey } from '../../common/claudeSessionConfigKeys.js';
 import { ChatInputRequestPurpose, withChatInputRequestPurpose } from '../../common/meta/agentChatInputRequestMeta.js';
@@ -124,6 +125,10 @@ async function dispatchCanUseTool(
 	input: Record<string, unknown>,
 	options: IClaudeCanUseToolOptions,
 ): Promise<PermissionResult> {
+	if (session.isAutomationTurn && !isAutomationBackgroundToolAllowed(toolName, !!session.workingDirectory)) {
+		return { behavior: 'deny', message: AUTOMATION_BACKGROUND_TOOL_DENIED_MESSAGE };
+	}
+
 	// Interactive tools (`AskUserQuestion`, `ExitPlanMode`) are
 	// exempt from SDK `permissionMode` auto-approval, so they reach
 	// `canUseTool` even under `bypassPermissions`. Routing then

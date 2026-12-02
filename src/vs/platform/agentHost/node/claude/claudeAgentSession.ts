@@ -61,6 +61,7 @@ import { GITHUB_MCP_SERVER_NAME, resolveGitHubMcpServerConfiguration } from '../
 import { ICopilotApiService } from '../shared/copilotApiService.js';
 import { IAgentHostAuthenticationService } from '../agentHostAuthenticationService.js';
 import { IAgentHostGitHubEndpointService } from '../agentHostGitHubEndpointService.js';
+import { AUTOMATION_BACKGROUND_TOOL_DENIED_MESSAGE, isAutomationBackgroundToolAllowed } from '../../common/automationBackgroundTools.js';
 import { AGENT_MERGE_GITHUB_TOOL_RESTRICTION, getAgentMergeGitHubToolRestriction } from '../shared/agentMergeToolRestrictions.js';
 
 // Re-export for callers that import IRematerializer from the session.
@@ -280,6 +281,7 @@ export class ClaudeAgentSession extends Disposable {
 	 */
 	private readonly _pendingPermissions = new PendingRequestRegistry<boolean>();
 	private _agentMergeTurn = false;
+	private _automationTurn = false;
 
 	/**
 	 * Phase 7 / S3.2. User-input deferreds parked for interactive tools
@@ -1044,7 +1046,7 @@ export class ClaudeAgentSession extends Disposable {
 	 * model / effort (set eagerly via {@link setModel}) is whatever
 	 * the SDK has been told.
 	 */
-	async send(prompt: SDKUserMessage, turnId: string, resource: URI, workingDirectories?: readonly URI[], switchTransport?: ClaudeTransport, hostInstructions?: readonly string[], clientContext?: IAgentHostClientTelemetryContext, agentMergeTurn = false): Promise<void> {
+	async send(prompt: SDKUserMessage, turnId: string, resource: URI, workingDirectories?: readonly URI[], switchTransport?: ClaudeTransport, hostInstructions?: readonly string[], clientContext?: IAgentHostClientTelemetryContext, agentMergeTurn = false, automationTurn = false): Promise<void> {
 		const pipeline = this._requirePipeline();
 		if (workingDirectories) {
 			this._replaceDesiredWorkingDirectories(workingDirectories);
@@ -1070,15 +1072,33 @@ export class ClaudeAgentSession extends Disposable {
 		await this._reconcileMcpServerEnablement();
 		this._hostInstructions = hostInstructions;
 		this._agentMergeTurn = agentMergeTurn;
+		this._automationTurn = automationTurn;
 		try {
 			await pipeline.send(prompt, turnId, clientContext);
 		} finally {
 			this._hostInstructions = undefined;
 			this._agentMergeTurn = false;
+			this._automationTurn = false;
 		}
 	}
 
+	get isAutomationTurn(): boolean {
+		return this._automationTurn;
+	}
+
 	private _restrictAgentMergeGitHubTool(toolName: string, input: unknown): SyncHookJSONOutput | undefined {
+		if (this._automationTurn && !isAutomationBackgroundToolAllowed(toolName, !!this.workingDirectory)) {
+			this._logService.warn(`[Claude:${this.sessionId}] Denying automation background tool: ${toolName}`);
+			return {
+				continue: false,
+				stopReason: AUTOMATION_BACKGROUND_TOOL_DENIED_MESSAGE,
+				hookSpecificOutput: {
+					hookEventName: 'PreToolUse',
+					permissionDecision: 'deny',
+					permissionDecisionReason: AUTOMATION_BACKGROUND_TOOL_DENIED_MESSAGE,
+				},
+			};
+		}
 		const externalMcpTool = toolName.startsWith('mcp__') && !toolName.startsWith(`mcp__${CLAUDE_SERVER_TOOL_MCP_SERVER_NAME}__`);
 		const restriction = this._agentMergeTurn
 			? getAgentMergeGitHubToolRestriction(toolName, input)

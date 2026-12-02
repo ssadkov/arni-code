@@ -536,8 +536,8 @@
  * Lay the Schedule / Time / Day controls along a single horizontal axis.
  * Each control lives in its own `.automation-form-schedule-group`
  * (label-above-control flex column). Time and Day join the row only
- * when the interval is daily or weekly; flex-wrap keeps the layout
- * stable if a translation pushes the row past the dialog width.
+ * when the interval is daily, weekdays, or weekly; flex-wrap keeps the
+ * layout stable if a translation pushes the row past the dialog width.
  */
 .automation-form-row.automation-form-schedule-row {
 	flex-direction: row;
@@ -555,7 +555,7 @@
 	 * groups (`display: none` from `applyIntervalVisibility`) drop out
 	 * of flex distribution, so:
 	 *   - manual / hourly → Schedule fills 100% of the row
-	 *   - daily          → Schedule + Time split 50/50
+	 *   - daily / weekdays → Schedule + Time split 50/50
 	 *   - weekly         → Schedule + Time + Day split 33/33/33
 	 * `min-width: 0` lets the contained SelectBox shrink past its
 	 * intrinsic content width when the row is narrow, before the
@@ -563,6 +563,21 @@
 	 */
 	flex: 1 1 0;
 	min-width: 0;
+}
+
+.automation-form-timezone-caption,
+.automation-form-delivery-caption,
+.automation-form-telegram-caption {
+	font-size: 12px;
+	opacity: 0.8;
+	margin-top: -4px;
+}
+
+.automation-form-telegram-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
 }
 
 /* SelectBox container sizing. Give Schedule / Time / Day the full

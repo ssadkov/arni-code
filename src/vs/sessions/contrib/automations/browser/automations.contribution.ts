@@ -16,13 +16,16 @@ import { Extensions as WorkbenchExtensions, IWorkbenchContribution, IWorkbenchCo
 import { IAutomationDialogService } from '../../../../workbench/contrib/chat/common/automations/automationDialogService.js';
 import { IAutomationRunner } from '../../../../workbench/contrib/chat/common/automations/automationRunner.js';
 import { IAutomationService } from '../../../../workbench/contrib/chat/common/automations/automationService.js';
-import { ChatAutomationsEnabledContext, CHAT_AUTOMATIONS_ENABLED_SETTING, CHAT_AUTOMATIONS_RUN_TIMEOUT_MINUTES_SETTING, DEFAULT_AUTOMATIONS_RUN_TIMEOUT_MINUTES } from '../../../../workbench/contrib/chat/common/automations/automationsEnabled.js';
+import { ChatAutomationsEnabledContext, CHAT_AUTOMATIONS_ENABLED_SETTING, CHAT_AUTOMATIONS_KEEP_RUNNING_IN_BACKGROUND_SETTING, CHAT_AUTOMATIONS_RUN_TIMEOUT_MINUTES_SETTING, DEFAULT_AUTOMATIONS_RUN_TIMEOUT_MINUTES } from '../../../../workbench/contrib/chat/common/automations/automationsEnabled.js';
 import { AutomationDialogService } from './automationDialogService.js';
 import { AutomationRunner } from './automationRunner.js';
 import { AutomationScheduler } from './automationScheduler.js';
 import { ProviderAutomationService } from './providerAutomationService.js';
 import { BrowserAutomationStorageService } from './automationStorageService.js';
 import { AutomationToolsContribution } from './automationTools.js';
+import { ArniTelegramService, IArniTelegramService } from './arniTelegramService.js';
+import './repeatAutomationAction.js';
+import './automationAccountScope.js'; // registers IAutomationAccountScopeService before storage remapping
 import { IAutomationStorageService } from '../common/automationStorageService.js';
 import { AGENT_HOST_AUTOMATIONS_ENABLED_CONFIG_KEY, AGENT_HOST_AUTOMATION_RUN_TIMEOUT_MINUTES_CONFIG_KEY } from '../../../../platform/agentHost/common/automationMigration.js';
 
@@ -34,6 +37,7 @@ registerSingleton(IAutomationStorageService, BrowserAutomationStorageService, In
 registerSingleton(IAutomationService, new SyncDescriptor(ProviderAutomationService, [initialProvidersSettled], true));
 registerSingleton(IAutomationRunner, AutomationRunner, InstantiationType.Delayed);
 registerSingleton(IAutomationDialogService, AutomationDialogService, InstantiationType.Delayed);
+registerSingleton(IArniTelegramService, ArniTelegramService, InstantiationType.Delayed);
 
 registerWorkbenchContribution2(AutomationScheduler.ID, AutomationScheduler, WorkbenchPhase.Eventually);
 registerWorkbenchContribution2(AutomationToolsContribution.ID, AutomationToolsContribution, WorkbenchPhase.Eventually);
@@ -47,7 +51,8 @@ Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).regis
 			default: true,
 			scope: ConfigurationScope.MACHINE,
 			tags: ['experimental', 'advanced'],
-			description: localize('chat.automations.enabled', "Enables the Automations feature: scheduling agent sessions to run on a cadence. When disabled, the Automations entry in the Customizations sidebar, the Automations section in the Customizations editor, and the Automation option in the new-session composer are hidden, and scheduled automations are not dispatched."),
+			// allow-any-unicode-next-line
+			description: localize('chat.automations.enabled', "Включает функцию «Автоматизации»: запуск сессий агента по расписанию. Если отключено, пункт «Автоматизации» в боковой панели настроек, раздел «Автоматизации» в редакторе настроек и параметр автоматизации в композере новой сессии скрыты, а запланированные автоматизации не запускаются."),
 			included: true,
 			experiment: { mode: 'auto' },
 			agentHost: { key: AGENT_HOST_AUTOMATIONS_ENABLED_CONFIG_KEY },
@@ -58,9 +63,19 @@ Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).regis
 			minimum: 1,
 			scope: ConfigurationScope.MACHINE,
 			tags: ['experimental', 'advanced'],
-			description: localize('chat.automations.runTimeoutMinutes', "Maximum number of minutes an automation run is allowed to take before it is ended. Prevents a single hung run from permanently blocking subsequent runs."),
+			// allow-any-unicode-next-line
+			description: localize('chat.automations.runTimeoutMinutes', "Максимальное число минут, которое может длиться запуск автоматизации, прежде чем он будет завершён. Не даёт одному зависшему запуску навсегда блокировать следующие."),
 			included: true,
 			agentHost: { key: AGENT_HOST_AUTOMATION_RUN_TIMEOUT_MINUTES_CONFIG_KEY },
+		},
+		[CHAT_AUTOMATIONS_KEEP_RUNNING_IN_BACKGROUND_SETTING]: {
+			type: 'boolean',
+			default: true,
+			scope: ConfigurationScope.APPLICATION,
+			tags: ['experimental', 'advanced'],
+			// allow-any-unicode-next-line
+			description: localize('chat.automations.keepRunningInBackground', "Оставлять автоматизации после закрытия окна. В Windows Arni остаётся у часов и продолжает задачи по расписанию. Полный выход — через «Выйти» в меню этого значка."),
+			included: true,
 		},
 	},
 });

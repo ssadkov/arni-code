@@ -26,6 +26,7 @@ import { IProviderSessionType, ISessionsManagementService } from '../../../../se
 import { AutomationService } from '../../browser/automationService.js';
 import { ConfigureAutomationTool, ConfigureAutomationToolId, DeleteAutomationTool, DeleteAutomationToolId, ListAutomationsTool, ListAutomationsToolId, RunAutomationTool, RunAutomationToolId } from '../../browser/automationTools.js';
 import { AUTOMATION_STORAGE_KEY, IAutomationStorageCompareAndSwapResult, IAutomationStorageService } from '../../common/automationStorageService.js';
+import { TestAutomationAccountScopeService } from './automationTestUtils.js';
 
 const FOLDER = URI.parse('file:///workspace');
 const SESSION_RESOURCE = URI.parse('agent-session://local/session');
@@ -207,6 +208,10 @@ class ControllableAutomationStorageService implements IAutomationStorageService 
 		return this.currentValue;
 	}
 
+	async readPhysical(key: string): Promise<string | undefined> {
+		return this.read(key);
+	}
+
 	async compareAndSwap(_key: string, expectedValue: string | undefined, newValue: string): Promise<IAutomationStorageCompareAndSwapResult> {
 		this.compareAndSwapCalls++;
 		this.beforeCompareAndSwap?.();
@@ -221,6 +226,10 @@ class ControllableAutomationStorageService implements IAutomationStorageService 
 		}
 		this.currentValue = newValue;
 		return { swapped: true, currentValue: newValue };
+	}
+
+	async compareAndSwapPhysical(key: string, expectedValue: string | undefined, newValue: string): Promise<IAutomationStorageCompareAndSwapResult> {
+		return this.compareAndSwap(key, expectedValue, newValue);
 	}
 }
 
@@ -339,7 +348,7 @@ suite('AutomationTools', () => {
 		if (raw !== undefined) {
 			storageService.store(AUTOMATION_STORAGE_KEY, raw, StorageScope.APPLICATION, StorageTarget.MACHINE);
 		}
-		return teardown.add(new AutomationService(storageService, new NullLogService(), NullTelemetryService, automationStorageService));
+		return teardown.add(new AutomationService(storageService, new NullLogService(), NullTelemetryService, automationStorageService, new TestAutomationAccountScopeService()));
 	}
 
 	test('tool data is gated by AI and Automations context keys', () => {

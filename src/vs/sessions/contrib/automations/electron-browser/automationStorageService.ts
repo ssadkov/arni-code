@@ -7,6 +7,7 @@ import { IChannel } from '../../../../base/parts/ipc/common/ipc.js';
 import { InstantiationType, registerSingleton } from '../../../../platform/instantiation/common/extensions.js';
 import { IMainProcessService } from '../../../../platform/ipc/common/mainProcessService.js';
 import { IBaseSerializableStorageRequest, ISerializableCompareAndSwapRequest, ISerializableCompareAndSwapResult, ISerializableGetValueRequest } from '../../../../platform/storage/common/storageIpc.js';
+import { IAutomationAccountScopeService } from '../common/automationAccountScopeService.js';
 import { IAutomationStorageCompareAndSwapResult, IAutomationStorageService } from '../common/automationStorageService.js';
 
 const baseRequest: IBaseSerializableStorageRequest = {
@@ -22,11 +23,28 @@ class NativeAutomationStorageService implements IAutomationStorageService {
 
 	constructor(
 		@IMainProcessService mainProcessService: IMainProcessService,
+		@IAutomationAccountScopeService private readonly accountScope: IAutomationAccountScopeService,
 	) {
 		this.channel = mainProcessService.getChannel('storage');
 	}
 
 	read(key: string): Promise<string | undefined> {
+		const resolved = this.accountScope.resolveStorageKey(key);
+		if (resolved === undefined) {
+			return Promise.resolve(undefined);
+		}
+		return this.readPhysical(resolved);
+	}
+
+	compareAndSwap(key: string, expectedValue: string | undefined, newValue: string): Promise<IAutomationStorageCompareAndSwapResult> {
+		const resolved = this.accountScope.resolveStorageKey(key);
+		if (resolved === undefined) {
+			return Promise.resolve({ swapped: false, currentValue: undefined });
+		}
+		return this.compareAndSwapPhysical(resolved, expectedValue, newValue);
+	}
+
+	readPhysical(key: string): Promise<string | undefined> {
 		const request: ISerializableGetValueRequest = {
 			...baseRequest,
 			key,
@@ -34,7 +52,7 @@ class NativeAutomationStorageService implements IAutomationStorageService {
 		return this.channel.call('getValue', request);
 	}
 
-	compareAndSwap(key: string, expectedValue: string | undefined, newValue: string): Promise<IAutomationStorageCompareAndSwapResult> {
+	compareAndSwapPhysical(key: string, expectedValue: string | undefined, newValue: string): Promise<IAutomationStorageCompareAndSwapResult> {
 		const request: ISerializableCompareAndSwapRequest = {
 			...baseRequest,
 			key,

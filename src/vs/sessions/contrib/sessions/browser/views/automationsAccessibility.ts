@@ -30,14 +30,20 @@ class AutomationsCustomViewAccessibilityHelp implements IAccessibleViewImplement
 		const restoreFocus = createFocusRestorer(layoutService);
 		const templatesVisible = automationService.automations.get().length === 0;
 		const content = [
-			localize('automationsCustomView.help.overview', "You are in the Automations view. It contains available automation cards followed by run history. Loading, unavailable, and error messages indicate that the catalogue may be incomplete."),
+			// allow-any-unicode-next-line
+			localize('automationsCustomView.help.overview', "Вы в представлении «Автоматизации». Сначала идут карточки доступных автоматизаций, затем история запусков. Сообщения о загрузке, недоступности и ошибках означают, что каталог может быть неполным."),
 			...(templatesVisible ? [
-				localize('automationsCustomView.help.templates', "Starter templates are available. Tab to a template and press Enter or Space to open a New automation dialog with an editable name, prompt, and schedule."),
+				// allow-any-unicode-next-line
+				localize('automationsCustomView.help.templates', "Доступны стартовые шаблоны. Перейдите Tab к шаблону и нажмите Enter или Пробел, чтобы открыть диалог новой автоматизации с редактируемыми названием, промптом и расписанием."),
 			] : []),
-			localize('automationsCustomView.help.cards', "For saved automations, Tab to a card's Edit control and action buttons. Use Left Arrow and Right Arrow to move between Run now and Delete. Press Enter or Space to activate a control. Edit, or clicking anywhere else on the card, opens the automation dialog. Open a card's context menu{0} (for example Shift+F10). Duplicate opens a prefilled New automation dialog, Disable prevents scheduled runs, and Delete asks for confirmation. Run now starts a session immediately.", '<keybinding:editor.action.showContextMenu>'),
-			localize('automationsCustomView.help.history', "Run history is grouped by date. While a run is waiting for its session, a lightweight row shows the automation name with a Working... description. Once the session is available, use Up Arrow and Down Arrow to navigate the Sessions list, Enter to open, and Tab to reach Stop, the configured Archive or Mark as Done action, or Delete when available. Open a row's context menu, for example with Shift+F10, to rename it, change its active or read state, or delete it. Delete permanently deletes the session and removes it from run history after confirmation."),
-			localize('automationsCustomView.help.read', "Completed and failed runs that have not been opened are announced as unread. Use Mark all as read to clear all available unread runs."),
-			localize('automationsCustomView.help.accessibleView', "Use Open Accessible View to read the current automations and run history as text."),
+			// allow-any-unicode-next-line
+			localize('automationsCustomView.help.cards', "Для сохранённых автоматизаций перейдите Tab к элементу «Изменить» и кнопкам действий карточки. Стрелки влево и вправо переключают «Запустить сейчас» и «Удалить». Enter или Пробел активируют элемент. «Изменить» или щелчок по другой части карточки открывают диалог автоматизации. Откройте контекстное меню карточки{0} (например, Shift+F10). «Дублировать» открывает заполненный диалог новой автоматизации, «Отключить» останавливает запуски по расписанию, а «Удалить» запрашивает подтверждение. «Запустить сейчас» сразу запускает сессию.", '<keybinding:editor.action.showContextMenu>'),
+			// allow-any-unicode-next-line
+			localize('automationsCustomView.help.history', "История запусков сгруппирована по дате. Пока запуск ждёт сессию, в лёгкой строке показываются имя автоматизации и описание «Выполняется...». Когда сессия доступна, стрелки вверх и вниз перемещают по списку сессий, Enter открывает её, а Tab ведёт к «Остановить», настроенному действию архивации или «Отметить как выполненное», либо к «Удалить», если доступно. Контекстное меню строки, например через Shift+F10, позволяет переименовать, изменить состояние активности или прочтения либо удалить. «Удалить» безвозвратно удаляет сессию и убирает её из истории запусков после подтверждения."),
+			// allow-any-unicode-next-line
+			localize('automationsCustomView.help.read', "Завершённые и неудачные запуски, которые ещё не открывали, объявляются как непрочитанные. «Отметить все как прочитанные» снимает непрочитанность со всех доступных запусков."),
+			// allow-any-unicode-next-line
+			localize('automationsCustomView.help.accessibleView', "Используйте «Открыть доступное представление», чтобы прочитать текущие автоматизации и историю запусков текстом."),
 		].join('\n');
 		return new AccessibleContentProvider(
 			AccessibleViewProviderId.Automations,
@@ -90,56 +96,74 @@ function createFocusRestorer(layoutService: IAgentWorkbenchLayoutService): () =>
 }
 
 export function buildAutomationsAccessibleContent(automations: readonly IAutomationDescriptor[], runs: readonly IAutomationRun[], catalogueState: AutomationCatalogueState): string {
-	const lines = [localize('automationsAccessibleView.title', "Automations")];
+	// allow-any-unicode-next-line
+	const lines = [localize('automationsAccessibleView.title', "Автоматизации")];
 	if (automations.length > 0) {
 		if (catalogueState === 'loading') {
-			lines.push(localize('automationsAccessibleView.partialLoading', "Additional automations are loading."));
+			// allow-any-unicode-next-line
+			lines.push(localize('automationsAccessibleView.partialLoading', "Загружаются дополнительные автоматизации."));
 		} else if (catalogueState === 'unavailable') {
-			lines.push(localize('automationsAccessibleView.partialUnavailable', "Some automations are unavailable."));
+			// allow-any-unicode-next-line
+			lines.push(localize('automationsAccessibleView.partialUnavailable', "Некоторые автоматизации недоступны."));
 		} else if (catalogueState === 'error') {
-			lines.push(localize('automationsAccessibleView.partialLoadError', "Some automations could not be loaded."));
+			// allow-any-unicode-next-line
+			lines.push(localize('automationsAccessibleView.partialLoadError', "Некоторые автоматизации не удалось загрузить."));
 		}
 		for (const automation of automations) {
 			lines.push('');
 			lines.push(automation.enabled
-				? localize('automationsAccessibleView.automation', "{0}, enabled", automation.name)
-				: localize('automationsAccessibleView.automationDisabled', "{0}, disabled", automation.name));
-			lines.push(localize('automationsAccessibleView.schedule', "Schedule: {0}", formatSchedule(automation.schedule)));
-			lines.push(localize('automationsAccessibleView.prompt', "Prompt: {0}", automation.prompt));
+				// allow-any-unicode-next-line
+				? localize('automationsAccessibleView.automation', "{0}, включена", automation.name)
+				// allow-any-unicode-next-line
+				: localize('automationsAccessibleView.automationDisabled', "{0}, отключена", automation.name));
+			// allow-any-unicode-next-line
+			lines.push(localize('automationsAccessibleView.schedule', "Расписание: {0}", formatSchedule(automation.schedule)));
+			// allow-any-unicode-next-line
+			lines.push(localize('automationsAccessibleView.prompt', "Промпт: {0}", automation.prompt));
 		}
 	} else if (catalogueState === 'loading') {
-		lines.push(localize('automationsAccessibleView.loading', "Loading automations."));
+		// allow-any-unicode-next-line
+		lines.push(localize('automationsAccessibleView.loading', "Загрузка автоматизаций."));
 	} else if (catalogueState === 'unavailable') {
-		lines.push(localize('automationsAccessibleView.unavailable', "Some automations are unavailable. One or more providers are disconnected, disabled, or do not support automations."));
+		// allow-any-unicode-next-line
+		lines.push(localize('automationsAccessibleView.unavailable', "Некоторые автоматизации недоступны. Один или несколько провайдеров отключены, выключены или не поддерживают автоматизации."));
 	} else if (catalogueState === 'error') {
-		lines.push(localize('automationsAccessibleView.loadError', "Unable to load automations."));
+		// allow-any-unicode-next-line
+		lines.push(localize('automationsAccessibleView.loadError', "Не удалось загрузить автоматизации."));
 	} else {
-		lines.push(localize('automationsAccessibleView.empty', "No automations."));
+		// allow-any-unicode-next-line
+		lines.push(localize('automationsAccessibleView.empty', "Нет автоматизаций."));
 	}
 	if (automations.length === 0) {
 		lines.push('');
-		lines.push(localize('automationsAccessibleView.templates', "Available templates"));
+		// allow-any-unicode-next-line
+		lines.push(localize('automationsAccessibleView.templates', "Доступные шаблоны"));
 		for (const template of AUTOMATION_TEMPLATES) {
 			lines.push(localize('automationsAccessibleView.template', "{0}, {1}. {2}", template.name, formatSchedule(template.schedule), template.prompt));
 		}
 	}
 
 	lines.push('');
-	lines.push(localize('automationsAccessibleView.history', "Run history"));
+	// allow-any-unicode-next-line
+	lines.push(localize('automationsAccessibleView.history', "История запусков"));
 	if (runs.length === 0) {
-		lines.push(localize('automationsAccessibleView.noRuns', "No runs."));
+		// allow-any-unicode-next-line
+		lines.push(localize('automationsAccessibleView.noRuns', "Нет запусков."));
 	} else {
 		const automationNames = new Map(automations.map(automation => [automation.id, automation.name]));
 		for (const run of runs) {
 			lines.push(localize(
 				'automationsAccessibleView.run',
-				"{0}, {1}, started {2}",
-				automationNames.get(run.automationId) ?? localize('automationsAccessibleView.unknown', "Unknown automation"),
+				// allow-any-unicode-next-line
+				"{0}, {1}, запущено {2}",
+				// allow-any-unicode-next-line
+				automationNames.get(run.automationId) ?? localize('automationsAccessibleView.unknown', "Неизвестная автоматизация"),
 				formatRunStatus(run),
 				new Date(run.startedAt).toLocaleString(),
 			));
 			if (run.errorMessage) {
-				lines.push(localize('automationsAccessibleView.runError', "Error: {0}", run.errorMessage));
+				// allow-any-unicode-next-line
+				lines.push(localize('automationsAccessibleView.runError', "Ошибка: {0}", run.errorMessage));
 			}
 		}
 	}
@@ -149,15 +173,22 @@ export function buildAutomationsAccessibleContent(automations: readonly IAutomat
 function formatSchedule(schedule: IAutomationSchedule): string {
 	switch (schedule.interval) {
 		case 'manual':
-			return localize('automationsAccessibleView.manual', "Manual");
+			// allow-any-unicode-next-line
+			return localize('automationsAccessibleView.manual', "Вручную");
 		case 'hourly':
-			return localize('automationsAccessibleView.hourly', "Hourly");
+			// allow-any-unicode-next-line
+			return localize('automationsAccessibleView.hourly', "Каждый час");
 		case 'daily':
-			return localize('automationsAccessibleView.daily', "Daily at {0}", formatTime(schedule.scheduleHour, schedule.scheduleMinute));
+			// allow-any-unicode-next-line
+			return localize('automationsAccessibleView.daily', "Каждый день в {0}", formatTime(schedule.scheduleHour, schedule.scheduleMinute));
+		case 'weekdays':
+			// allow-any-unicode-next-line
+			return localize('automationsAccessibleView.weekdays', "По будням в {0}", formatTime(schedule.scheduleHour, schedule.scheduleMinute));
 		case 'weekly':
 			return localize(
 				'automationsAccessibleView.weekly',
-				"{0} at {1}",
+				// allow-any-unicode-next-line
+				"{0} в {1}",
 				DAYS_OF_WEEK[((schedule.scheduleDay % 7) + 7) % 7],
 				formatTime(schedule.scheduleHour, schedule.scheduleMinute),
 			);
@@ -172,13 +203,17 @@ function formatTime(hour: number, minute: number): string {
 function formatRunStatus(run: IAutomationRun): string {
 	switch (run.status) {
 		case 'pending':
-			return localize('automationsAccessibleView.pending', "Pending");
+			// allow-any-unicode-next-line
+			return localize('automationsAccessibleView.pending', "Ожидание");
 		case 'running':
-			return localize('automationsAccessibleView.running', "Running");
+			// allow-any-unicode-next-line
+			return localize('automationsAccessibleView.running', "Выполняется");
 		case 'completed':
-			return localize('automationsAccessibleView.completed', "Completed");
+			// allow-any-unicode-next-line
+			return localize('automationsAccessibleView.completed', "Завершено");
 		case 'failed':
-			return localize('automationsAccessibleView.failed', "Failed");
+			// allow-any-unicode-next-line
+			return localize('automationsAccessibleView.failed', "С ошибкой");
 	}
 }
 

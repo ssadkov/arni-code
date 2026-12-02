@@ -14,7 +14,7 @@ import { generateUuid } from '../../../../../base/common/uuid.js';
 import { localize } from '../../../../../nls.js';
 import { type IAgentConnection } from '../../../../../platform/agentHost/common/agentService.js';
 import { AGENT_HOST_AUTOMATION_MIGRATION_CONFIG_KEY, AGENT_HOST_LEGACY_AUTOMATION_IMPORT_META_KEY, AGENT_HOST_LEGACY_AUTOMATION_IMPORT_PENDING_META_KEY, applyLegacyAutomationSessionConfig, migrateLegacyAutomationSessionConfig } from '../../../../../platform/agentHost/common/automationMigration.js';
-import { isAgentHostAutomationCatalogMigrated, isAgentHostLegacyAutomationImport, isAgentHostLegacyAutomationImportPending } from '../../../../../platform/agentHost/common/meta/automationMeta.js';
+import { isAgentHostAutomationCatalogMigrated, isAgentHostLegacyAutomationImport, isAgentHostLegacyAutomationImportPending, readAutomationDelivery } from '../../../../../platform/agentHost/common/meta/automationMeta.js';
 import { omitAutomationSessionTemplateConfigValues, pickAutomationDefinitionOwnedConfigValues, SessionConfigKey } from '../../../../../platform/agentHost/common/sessionConfigKeys.js';
 import { type IAgentSubscription } from '../../../../../platform/agentHost/common/state/agentSubscription.js';
 import { ActionType } from '../../../../../platform/agentHost/common/state/sessionActions.js';
@@ -223,6 +223,7 @@ export class AgentHostAutomationStore extends Disposable implements ISessionsPro
 			modelId: options.modelId,
 			mode: options.mode,
 			permissionLevel: options.permissionLevel,
+			delivery: options.delivery === 'telegram' ? 'telegram' : 'arni',
 			enabled: options.enabled ?? true,
 			createdAt: now.toISOString(),
 			updatedAt: now.toISOString(),
@@ -688,6 +689,7 @@ export class AgentHostAutomationStore extends Disposable implements ISessionsPro
 		}
 		const modelId = this._projectModelId(state.definition.session.model?.id, state.definition.session.provider);
 		const newestRun = state.runs[0];
+		const delivery = readAutomationDelivery(state.definition);
 		return {
 			id: automationId(state.resource),
 			name: state.definition.title,
@@ -695,6 +697,7 @@ export class AgentHostAutomationStore extends Disposable implements ISessionsPro
 			schedule: projectSchedule(state.definition.triggers),
 			target,
 			sessionTemplate: projectAutomationSessionTemplate(state.definition, modelId),
+			delivery,
 			enabled: state.definition.enabled,
 			createdAt: state.createdAt,
 			updatedAt: state.modifiedAt,
@@ -884,6 +887,9 @@ export class AgentHostAutomationStore extends Disposable implements ISessionsPro
 			...existing?._meta,
 			...((imported || isAgentHostLegacyAutomationImport(existing)) ? { [AGENT_HOST_LEGACY_AUTOMATION_IMPORT_META_KEY]: true } : {}),
 		};
+		if (descriptor.delivery === 'telegram' || descriptor.delivery === 'arni') {
+			meta['arni.delivery'] = descriptor.delivery;
+		}
 		if (importPending === true) {
 			meta[AGENT_HOST_LEGACY_AUTOMATION_IMPORT_PENDING_META_KEY] = true;
 		} else if (importPending === false) {
@@ -975,6 +981,7 @@ export class AgentHostAutomationStore extends Disposable implements ISessionsPro
 			modelId,
 			mode,
 			permissionLevel,
+			...(patch.delivery !== undefined ? { delivery: patch.delivery === 'telegram' ? 'telegram' : 'arni' } : {}),
 			enabled,
 			updatedAt: now.toISOString(),
 		};
@@ -1222,28 +1229,33 @@ function projectSchedule(triggers: AutomationDefinition['triggers']): IAutomatio
 	if (!trigger) {
 		return { interval: 'manual', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0 };
 	}
+	const timeZoneId = trigger.schedule.timeZone || undefined;
+	const withZone = (schedule: IAutomationSchedule): IAutomationSchedule => timeZoneId ? { ...schedule, timeZoneId } : schedule;
 	const [minuteValue, hourValue, dayOfMonth, month, dayValue, ...remaining] = trigger.schedule.expression.trim().split(/\s+/);
 	if (remaining.length > 0 || dayOfMonth !== '*' || month !== '*') {
-		return { interval: 'manual', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0 };
+		return withZone({ interval: 'manual', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0 });
 	}
 	const scheduleMinute = parseCronValue(minuteValue, 0, 59);
 	if (scheduleMinute === undefined) {
-		return { interval: 'manual', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0 };
+		return withZone({ interval: 'manual', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0 });
 	}
 	if (hourValue === '*' && dayValue === '*') {
-		return { interval: 'hourly', scheduleHour: 0, scheduleMinute, scheduleDay: 0 };
+		return withZone({ interval: 'hourly', scheduleHour: 0, scheduleMinute, scheduleDay: 0 });
 	}
 	const scheduleHour = parseCronValue(hourValue, 0, 23);
 	if (scheduleHour === undefined) {
-		return { interval: 'manual', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0 };
+		return withZone({ interval: 'manual', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0 });
 	}
 	if (dayValue === '*') {
-		return { interval: 'daily', scheduleHour, scheduleMinute, scheduleDay: 0 };
+		return withZone({ interval: 'daily', scheduleHour, scheduleMinute, scheduleDay: 0 });
+	}
+	if (dayValue === '1-5') {
+		return withZone({ interval: 'weekdays', scheduleHour, scheduleMinute, scheduleDay: 0 });
 	}
 	const scheduleDay = parseCronValue(dayValue, 0, 6);
 	return scheduleDay === undefined
-		? { interval: 'manual', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0 }
-		: { interval: 'weekly', scheduleHour, scheduleMinute, scheduleDay };
+		? withZone({ interval: 'manual', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0 })
+		: withZone({ interval: 'weekly', scheduleHour, scheduleMinute, scheduleDay });
 }
 
 function parseCronValue(value: string | undefined, minimum: number, maximum: number): number | undefined {
@@ -1258,7 +1270,7 @@ function scheduleTrigger(schedule: IAutomationSchedule): AutomationDefinition['t
 	if (schedule.interval === 'manual') {
 		return [];
 	}
-	const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+	const timeZone = schedule.timeZoneId || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 	let expression: string;
 	switch (schedule.interval) {
 		case 'hourly':
@@ -1266,6 +1278,9 @@ function scheduleTrigger(schedule: IAutomationSchedule): AutomationDefinition['t
 			break;
 		case 'daily':
 			expression = `${schedule.scheduleMinute} ${schedule.scheduleHour} * * *`;
+			break;
+		case 'weekdays':
+			expression = `${schedule.scheduleMinute} ${schedule.scheduleHour} * * 1-5`;
 			break;
 		case 'weekly':
 			expression = `${schedule.scheduleMinute} ${schedule.scheduleHour} * * ${schedule.scheduleDay}`;

@@ -3,10 +3,12 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { Disposable } from '../../../../base/common/lifecycle.js';
+import { Event } from '../../../../base/common/event.js';
+import { Disposable, IDisposable, MutableDisposable } from '../../../../base/common/lifecycle.js';
 import { derived, IObservable, ISettableObservable, observableValue, transaction } from '../../../../base/common/observable.js';
 import { URI, UriComponents } from '../../../../base/common/uri.js';
 import { generateUuid } from '../../../../base/common/uuid.js';
+import { localize } from '../../../../nls.js';
 import { ILogService } from '../../../../platform/log/common/log.js';
 import { IStorageService, StorageScope } from '../../../../platform/storage/common/storage.js';
 import { ITelemetryService } from '../../../../platform/telemetry/common/telemetry.js';
@@ -37,7 +39,17 @@ import {
 import { publishAutomationCreated, publishAutomationDeleted, publishAutomationUpdated } from '../../../../workbench/contrib/chat/common/automations/automationTelemetry.js';
 import { computeNextRunAt } from '../../../../workbench/contrib/chat/common/automations/schedule.js';
 import { ChatPermissionLevel, isChatPermissionLevel } from '../../../../workbench/contrib/chat/common/constants.js';
+import { IAutomationAccountScopeService } from '../common/automationAccountScopeService.js';
 import { AUTOMATION_STORAGE_KEY, IAutomationStorageService } from '../common/automationStorageService.js';
+
+/** Test / direct-construction fallback that leaves ledger keys unscoped. */
+export const PASSTHROUGH_AUTOMATION_ACCOUNT_SCOPE: IAutomationAccountScopeService = {
+	_serviceBrand: undefined,
+	onDidChangeAccountDigest: Event.None,
+	accountDigest: undefined,
+	activeLedgerKey: () => undefined,
+	resolveStorageKey: key => key,
+};
 
 const LEGACY_TARGET_SCHEMA_VERSIONS = new Set([1, 2]);
 const CURRENT_TARGET_SCHEMA_VERSIONS = new Set([3, 4]);
@@ -54,6 +66,7 @@ interface ISerializedAutomationBase {
 	readonly modelId?: string;
 	readonly mode?: string;
 	readonly permissionLevel?: string;
+	readonly delivery?: 'arni' | 'telegram';
 	readonly enabled: boolean;
 	readonly createdAt: string;
 	readonly updatedAt: string;
@@ -126,6 +139,8 @@ export class AutomationStore extends Disposable implements IAutomationStore {
 	private readonly _catalogueState: ISettableObservable<AutomationCatalogueState>;
 	private _now: () => Date;
 	private readonly _runsForCache = new Map<string, IObservable<readonly IAutomationRun[]>>();
+	private readonly _storageChangeListener: MutableDisposable<IDisposable>;
+	private readonly accountScope: IAutomationAccountScopeService;
 
 	private _lastSeenRevision = 0;
 
@@ -139,12 +154,14 @@ export class AutomationStore extends Disposable implements IAutomationStore {
 		@ILogService private readonly logService: ILogService,
 		@ITelemetryService private readonly telemetryService: ITelemetryService,
 		@IAutomationStorageService private readonly automationStorageService: IAutomationStorageService,
+		@IAutomationAccountScopeService accountScope: IAutomationAccountScopeService,
 	) {
 		super();
+		this.accountScope = accountScope;
 
 		this._now = () => new Date();
 
-		const result = this.readLedger(this.storageService.get(this.storageKey, StorageScope.APPLICATION));
+		const result = this.readLedger(this.readRawLedger());
 		const initial = result.kind === 'unsupportedSchema' ? EMPTY_LEDGER : result.ledger;
 		if (result.kind !== 'unsupportedSchema') {
 			this._lastSeenRevision = result.revision;
@@ -156,7 +173,12 @@ export class AutomationStore extends Disposable implements IAutomationStore {
 		this.runs = this._runs;
 		this.catalogueState = this._catalogueState;
 
-		this._register(this.storageService.onDidChangeValue(StorageScope.APPLICATION, this.storageKey, this._store)(() => {
+		this._storageChangeListener = this._register(new MutableDisposable<IDisposable>());
+		this.bindStorageChangeListener();
+		this._register(this.accountScope.onDidChangeAccountDigest(() => {
+			// Account ledgers have independent revisions; reset before reload.
+			this._lastSeenRevision = 0;
+			this.bindStorageChangeListener();
 			this.refreshFromStorage();
 		}));
 	}
@@ -200,6 +222,7 @@ export class AutomationStore extends Disposable implements IAutomationStore {
 					mode: options.mode,
 					permissionLevel: isChatPermissionLevel(options.permissionLevel) ? options.permissionLevel : undefined,
 				}),
+			delivery: options.delivery === 'telegram' ? 'telegram' : 'arni',
 			enabled: options.enabled ?? true,
 			createdAt: nowIso,
 			updatedAt: nowIso,
@@ -474,6 +497,9 @@ export class AutomationStore extends Disposable implements IAutomationStore {
 	//#region Persistence
 
 	private async mutateLedger<T>(mutate: (ledger: ILedger) => ILedgerMutation<T>, mutationGuard?: AutomationMutationGuard): Promise<T> {
+		if (this.accountScope.resolveStorageKey(this.storageKey) === undefined) {
+			throw new Error(localize('automations.signedOut', "Sign in to an Arni account to manage automations."));
+		}
 		let raw = await this.automationStorageService.read(this.storageKey);
 		while (true) {
 			const readResult = this.readLedger(raw);
@@ -536,14 +562,38 @@ export class AutomationStore extends Disposable implements IAutomationStore {
 		});
 	}
 
-	private refreshFromStorage(): void {
-		const result = this.readLedger(this.storageService.get(this.storageKey, StorageScope.APPLICATION));
+	protected refreshFromStorage(): void {
+		const raw = this.readRawLedger();
+		if (raw === undefined && this.accountScope.resolveStorageKey(this.storageKey) === undefined) {
+			this.setLedger(EMPTY_LEDGER, 0, 'ready');
+			return;
+		}
+		const result = this.readLedger(raw);
 		if (result.kind === 'unsupportedSchema') {
 			this._catalogueState.set('error', undefined);
 			return;
 		}
 
 		this.acceptLedger(result.ledger, result.revision, result.kind === 'ledger' ? 'ready' : 'error');
+	}
+
+	private bindStorageChangeListener(): void {
+		const physicalKey = this.accountScope.resolveStorageKey(this.storageKey);
+		if (!physicalKey) {
+			this._storageChangeListener.clear();
+			return;
+		}
+		this._storageChangeListener.value = this.storageService.onDidChangeValue(StorageScope.APPLICATION, physicalKey, this._store)(() => {
+			this.refreshFromStorage();
+		});
+	}
+
+	private readRawLedger(): string | undefined {
+		const physicalKey = this.accountScope.resolveStorageKey(this.storageKey);
+		if (!physicalKey) {
+			return undefined;
+		}
+		return this.storageService.get(physicalKey, StorageScope.APPLICATION);
 	}
 
 	private readLedger(raw: string | undefined): ReadLedgerResult {
@@ -617,8 +667,9 @@ export class AutomationService extends AutomationStore implements IAutomationSer
 		@ILogService logService: ILogService,
 		@ITelemetryService telemetryService: ITelemetryService,
 		@IAutomationStorageService automationStorageService: IAutomationStorageService,
+		@IAutomationAccountScopeService accountScope: IAutomationAccountScopeService,
 	) {
-		super(AUTOMATION_STORAGE_KEY, storageService, logService, telemetryService, automationStorageService);
+		super(AUTOMATION_STORAGE_KEY, storageService, logService, telemetryService, automationStorageService, accountScope);
 	}
 
 	startStaleRunRecovery(reason: string): Promise<void> {
@@ -640,6 +691,7 @@ function serializeAutomation(a: IAutomationDescriptor): ISerializedAutomation {
 		modelId: a.modelId,
 		mode: a.mode,
 		permissionLevel: a.permissionLevel,
+		delivery: a.delivery,
 		enabled: a.enabled,
 		createdAt: a.createdAt,
 		updatedAt: a.updatedAt,
@@ -715,6 +767,7 @@ function createAutomationFromSerialized(s: ISerializedAutomationBase, target: Au
 		modelId: sessionTemplate ? undefined : s.modelId,
 		mode: sessionTemplate ? undefined : s.mode,
 		permissionLevel,
+		delivery: s.delivery === 'telegram' ? 'telegram' : s.delivery === 'arni' ? 'arni' : undefined,
 		enabled: s.enabled,
 		createdAt: s.createdAt,
 		updatedAt: s.updatedAt,
@@ -768,6 +821,7 @@ function mergeAutomation(current: IAutomationDescriptor, patch: IUpdateAutomatio
 		modelId,
 		mode,
 		permissionLevel,
+		delivery: patch.delivery ?? current.delivery,
 		enabled: patch.enabled ?? current.enabled,
 	};
 }

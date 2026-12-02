@@ -13,18 +13,21 @@ import { localize } from '../../../nls.js';
 import { createDecorator } from '../../instantiation/common/instantiation.js';
 import { ILogService } from '../../log/common/log.js';
 import { ActionType, type ActionEnvelope, type AutomationCreateRequestedAction, type AutomationRemovedAction, type AutomationRunCancelRequestedAction, type AutomationRunLifecycleChangedAction, type AutomationRunPrimarySessionChangedAction, type AutomationRunSessionSetAction, type AutomationUpdateRequestedAction } from '../common/state/sessionActions.js';
-import { AUTOMATION_CATALOG_URI, isDefaultChatUri, parseRequiredSessionUriFromChatUri, type AutomationState, type Message } from '../common/state/sessionState.js';
+import { AUTOMATION_CATALOG_URI, buildDefaultChatUri, isDefaultChatUri, parseRequiredSessionUriFromChatUri, type AutomationState, type Message } from '../common/state/sessionState.js';
 import { automationReducer } from '../common/state/sessionReducers.js';
 import type { AutomationCapabilities } from '../common/state/protocol/common/commands.js';
 import type { FetchAutomationRunsParams, FetchAutomationRunsResult, ListAutomationTriggerDefinitionsParams, ListAutomationTriggerDefinitionsResult, RunAutomationParams, RunAutomationResult } from '../common/state/protocol/channels-automation/commands.js';
 import { AutomationMisfirePolicy, AutomationOperation, AutomationTriggerKind, type AutomationDefinition, type AutomationEntry, type AutomationSessionTemplate } from '../common/state/protocol/channels-automation/state.js';
 import { AutomationRunOriginKind, AutomationRunStatus, type AutomationRunLifecycle, type AutomationRunOrigin, type AutomationRunState, type AutomationRunSummary } from '../common/state/protocol/channels-automation-run/state.js';
 import { MessageKind } from '../common/state/protocol/channels-chat/state.js';
+import { renderResponseMarkdown } from '../common/agentHostConversationContext.js';
+import { buildAutomationTelegramSummary } from '../common/arniTelegramDelivery.js';
 import { IAgentHostStateManager, type AgentHostStateManager } from './agentHostStateManager.js';
 import { IAgentHostStorageService } from './agentHostStorageService.js';
 import { nextAutomationCronOccurrence, validateAutomationCron } from './automationCron.js';
 import { AGENT_HOST_AUTOMATION_CATALOG_MIGRATED_META_KEY, AGENT_HOST_AUTOMATIONS_ENABLED_CONFIG_KEY, AGENT_HOST_AUTOMATION_RUN_TIMEOUT_MINUTES_CONFIG_KEY, migrateLegacyAutomationSessionConfig } from '../common/automationMigration.js';
-import { isAgentHostLegacyAutomationImportPending } from '../common/meta/automationMeta.js';
+import { isAgentHostLegacyAutomationImportPending, readAutomationDelivery } from '../common/meta/automationMeta.js';
+import type { IArniTelegramDelivery } from './shared/arniTelegramDelivery.js';
 
 const STORAGE_KEY = 'automations';
 const SCHEDULE_CURSORS_META_KEY = 'vscode.scheduleCursors';
@@ -98,6 +101,7 @@ export class AgentHostAutomationService extends Disposable implements IAgentHost
 
 	constructor(
 		private readonly _execution: IAgentHostAutomationExecution,
+		private readonly _telegram: IArniTelegramDelivery | undefined,
 		@IAgentHostStateManager private readonly _stateManager: AgentHostStateManager,
 		@IAgentHostStorageService private readonly _storageService: IAgentHostStorageService,
 		@ILogService private readonly _logService: ILogService,
@@ -844,7 +848,53 @@ export class AgentHostAutomationService extends Disposable implements IAgentHost
 					break;
 			}
 			await this._commitRun({ ...current, lifecycle }, [{ type: ActionType.AutomationRunLifecycleChanged, lifecycle }]);
+			if (lifecycle.status === AutomationRunStatus.Completed) {
+				await this._deliverTelegramSummary(current, session, completedAt);
+			}
 		}).catch(error => this._logService.error(`[AgentHostAutomationService] Failed to persist terminal automation lifecycle: run=${run.resource}, error=${toErrorMessage(error)}`));
+	}
+
+	/** Best-effort Telegram delivery for Agent Host-owned runs; never fails the run status. */
+	private async _deliverTelegramSummary(run: AutomationRunState, session: string, completedAt: string): Promise<void> {
+		if (!this._telegram) {
+			return;
+		}
+		const automation = this._catalog?.entries.find(entry => entry.resource === run.automation);
+		if (!automation || readAutomationDelivery(automation.definition) !== 'telegram') {
+			return;
+		}
+		try {
+			const binding = await this._telegram.binding();
+			if (binding.status !== 'active' || !binding.bindingId) {
+				this._logService.warn(`[AgentHostAutomationService] Telegram delivery skipped for ${automation.resource}: binding is not active.`);
+				return;
+			}
+			const reply = this._readAssistantReply(session);
+			const when = formatAutomationLocalTime(completedAt, readAutomationTimeZone(automation.definition));
+			const text = buildAutomationTelegramSummary(automation.definition.title, when, reply);
+			const result = await this._telegram.deliver(run.resource, binding.bindingId, text);
+			if (result.status && result.status !== 'sent' && result.status !== 'ok') {
+				this._logService.warn(`[AgentHostAutomationService] Telegram delivery for ${automation.resource} returned status=${result.status}${result.error ? `: ${result.error}` : ''}`);
+			}
+		} catch (error) {
+			this._logService.warn(`[AgentHostAutomationService] Telegram delivery failed for ${automation.resource}: ${toErrorMessage(error)}`);
+		}
+	}
+
+	private _readAssistantReply(session: string): string {
+		try {
+			const chat = URI.parse(buildDefaultChatUri(URI.parse(session)));
+			const turns = this._stateManager.getChatState(chat)?.turns ?? [];
+			for (let i = turns.length - 1; i >= 0; i--) {
+				const text = renderResponseMarkdown(turns[i]?.responseParts ?? []).trim();
+				if (text) {
+					return text;
+				}
+			}
+		} catch (error) {
+			this._logService.warn(`[AgentHostAutomationService] Could not read automation reply text for Telegram delivery: ${toErrorMessage(error)}`);
+		}
+		return '';
 	}
 
 	private async _commitRun(
@@ -1115,4 +1165,21 @@ function earliestCursor(cursors: Readonly<Record<string, string>>): string | und
 	return Object.values(cursors)
 		.filter(cursor => Number.isFinite(Date.parse(cursor)))
 		.sort((first, second) => Date.parse(first) - Date.parse(second))[0];
+}
+
+function readAutomationTimeZone(definition: AutomationDefinition): string | undefined {
+	const trigger = definition.triggers.find(candidate => candidate.kind === AutomationTriggerKind.Schedule);
+	return trigger?.kind === AutomationTriggerKind.Schedule ? trigger.schedule.timeZone : undefined;
+}
+
+function formatAutomationLocalTime(iso: string, timeZoneId: string | undefined): string {
+	const date = new Date(iso);
+	if (Number.isNaN(date.getTime())) {
+		return '';
+	}
+	try {
+		return date.toLocaleString(undefined, timeZoneId ? { timeZone: timeZoneId } : undefined);
+	} catch {
+		return date.toLocaleString();
+	}
 }

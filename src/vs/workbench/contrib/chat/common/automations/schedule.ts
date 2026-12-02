@@ -7,20 +7,31 @@ import { IAutomationSchedule } from './automation.js';
 import { localize } from '../../../../../nls.js';
 
 export const DAYS_OF_WEEK: readonly string[] = [
-	localize('automation.day.sun', "Sunday"),
-	localize('automation.day.mon', "Monday"),
-	localize('automation.day.tue', "Tuesday"),
-	localize('automation.day.wed', "Wednesday"),
-	localize('automation.day.thu', "Thursday"),
-	localize('automation.day.fri', "Friday"),
-	localize('automation.day.sat', "Saturday"),
+	// allow-any-unicode-next-line
+	localize('automation.day.sun', "Воскресенье"),
+	// allow-any-unicode-next-line
+	localize('automation.day.mon', "Понедельник"),
+	// allow-any-unicode-next-line
+	localize('automation.day.tue', "Вторник"),
+	// allow-any-unicode-next-line
+	localize('automation.day.wed', "Среда"),
+	// allow-any-unicode-next-line
+	localize('automation.day.thu', "Четверг"),
+	// allow-any-unicode-next-line
+	localize('automation.day.fri', "Пятница"),
+	// allow-any-unicode-next-line
+	localize('automation.day.sat', "Суббота"),
 ];
 
 /**
- * Computes the next fire time for a schedule. Daily/weekly times are
+ * Computes the next fire time for a schedule. Daily/weekdays/weekly times are
  * local wall-clock (not UTC) so DST transitions don't shift them.
  * Day advances use `Date` constructor overflow, not milliseconds, to
  * avoid skipping spring-forward days. Returns `undefined` for `manual`.
+ *
+ * Note: {@link IAutomationSchedule.timeZoneId} is authoritative for Agent Host
+ * cron projection; this helper keeps the legacy in-process scheduler on the
+ * process local zone.
  */
 export function computeNextRunAt(schedule: IAutomationSchedule, now: Date): Date | undefined {
 	const { interval, scheduleHour, scheduleMinute, scheduleDay } = schedule;
@@ -44,6 +55,24 @@ export function computeNextRunAt(schedule: IAutomationSchedule, now: Date): Date
 			// days are not skipped (a `+ 24 * 60 * 60 * 1000` jump on the
 			// DST day can land on the day after the target).
 			return buildLocalDate(now.getFullYear(), now.getMonth(), now.getDate() + 1, scheduleHour, scheduleMinute);
+		}
+
+		case 'weekdays': {
+			if (!isValidHourMinute(scheduleHour, scheduleMinute)) {
+				return undefined;
+			}
+			// Search up to 10 calendar days ahead (Fri evening → next Mon).
+			for (let extra = 0; extra < 10; extra++) {
+				const candidate = buildLocalDate(now.getFullYear(), now.getMonth(), now.getDate() + extra, scheduleHour, scheduleMinute);
+				const day = candidate.getDay();
+				if (day === 0 || day === 6) {
+					continue;
+				}
+				if (candidate.getTime() > now.getTime()) {
+					return candidate;
+				}
+			}
+			return undefined;
 		}
 
 		case 'weekly': {

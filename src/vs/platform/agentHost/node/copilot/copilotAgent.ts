@@ -3495,7 +3495,15 @@ export class CopilotAgent extends Disposable implements IAgent {
 			if (!entry) {
 				throw new Error(`[Copilot] resumeTurn for unavailable chat: ${chat.toString()}`);
 			}
-			await entry.resume(turnId, this._resolveSdkMode(current.configurationResource), senderClientId, clientType, clientTelemetryContext, !URI.isUri(operationContext) && operationContext.agentMergeTurn === true);
+			await entry.resume(
+				turnId,
+				this._resolveSdkMode(current.configurationResource),
+				senderClientId,
+				clientType,
+				clientTelemetryContext,
+				!URI.isUri(operationContext) && operationContext.agentMergeTurn === true,
+				!URI.isUri(operationContext) && operationContext.automationTurn === true,
+			);
 		});
 	}
 
@@ -4248,7 +4256,18 @@ export class CopilotAgent extends Disposable implements IAgent {
 				}
 				// The provider call runs the whole turn and is unbounded by design.
 				enterUnboundedPhase();
-				await entry.send(prompt, attachments, turnId, sdkMode, senderClientId, clientType, resolveAgentHostInstructions(operationContext), clientTelemetryContext, !!operationContext && !URI.isUri(operationContext) && operationContext.agentMergeTurn === true);
+				await entry.send(
+					prompt,
+					attachments,
+					turnId,
+					sdkMode,
+					senderClientId,
+					clientType,
+					resolveAgentHostInstructions(operationContext),
+					clientTelemetryContext,
+					!!operationContext && !URI.isUri(operationContext) && operationContext.agentMergeTurn === true,
+					!!operationContext && !URI.isUri(operationContext) && operationContext.automationTurn === true,
+				);
 			} catch (err) {
 				const errCode = (err as { code?: number })?.code;
 				const errMsg = err instanceof Error ? err.message : String(err);

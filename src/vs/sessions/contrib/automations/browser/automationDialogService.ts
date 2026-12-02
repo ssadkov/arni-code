@@ -101,6 +101,8 @@ export class AutomationDialogService implements IAutomationDialogService {
 			hour: initial?.schedule.scheduleHour ?? 9,
 			minute: initial?.schedule.scheduleMinute ?? 0,
 			day: initial?.schedule.scheduleDay ?? 1,
+			timeZoneId: initial?.schedule.timeZoneId ?? (isEdit ? undefined : (Intl.DateTimeFormat().resolvedOptions().timeZone || undefined)),
+			delivery: initial?.delivery === 'telegram' ? 'telegram' : 'arni',
 			isQuickChat: initialTarget?.kind === 'quickChat',
 			folderUri: initialWorkspaceTarget?.folderUri,
 			providerId: initialTarget?.providerId,
@@ -112,7 +114,7 @@ export class AutomationDialogService implements IAutomationDialogService {
 			enabled: initial?.enabled ?? true,
 		};
 
-		const validation: IValidationState = { nameError: undefined, promptError: undefined, folderError: undefined, sessionTypeError: undefined, branchError: undefined };
+		const validation: IValidationState = { nameError: undefined, promptError: undefined, folderError: undefined, sessionTypeError: undefined, branchError: undefined, telegramError: undefined };
 
 		let saveButton: IButton | undefined;
 		let cancelButton: IButton | undefined;
@@ -120,6 +122,7 @@ export class AutomationDialogService implements IAutomationDialogService {
 		let getPrompt: () => string = () => initial?.prompt ?? '';
 		let getSessionConfiguration: (token: CancellationToken) => Promise<AutomationSessionConfigurationCapture> = async () => ({ kind: 'preserved', configuration: initialSessionConfiguration });
 		let getBranch: () => string | undefined = () => initialWorkspaceTarget?.isolation.kind === 'worktree' ? initialWorkspaceTarget.isolation.branch : undefined;
+		let isTelegramBindingReady: () => boolean = () => true;
 		let waitForAutomationSessionSync: (token: CancellationToken) => Promise<void> = async () => { };
 		let setSaving: (saving: boolean) => void = () => { };
 		let showSessionConfigurationError: (message: string | undefined) => void = () => { };
@@ -131,13 +134,19 @@ export class AutomationDialogService implements IAutomationDialogService {
 		const completion = new DeferredPromise<IAutomationDialogResult | undefined>();
 
 		const title = isEdit
-			? localize('automation.dialog.editTitle', "Edit automation")
-			: localize('automation.dialog.createTitle', "New automation");
+			// allow-any-unicode-next-line
+			? localize('automation.dialog.editTitle', "Изменить автоматизацию")
+			// allow-any-unicode-next-line
+			: localize('automation.dialog.createTitle', "Новая автоматизация");
 
-		const saveButtonLabel = isEdit ? localize('automation.dialog.save', "Save") : localize('automation.dialog.create', "Create");
-		const cancelButtonLabel = localize('automation.dialog.cancel', "Cancel");
-		const savingButtonLabel = localize('automation.dialog.saving', "Saving…");
-		const captureErrorMessage = localize('automation.dialog.captureError', "The automation wasn't saved because its session configuration couldn't be captured. Check the provider connection and try again.");
+		// allow-any-unicode-next-line
+		const saveButtonLabel = isEdit ? localize('automation.dialog.save', "Сохранить") : localize('automation.dialog.create', "Создать");
+		// allow-any-unicode-next-line
+		const cancelButtonLabel = localize('automation.dialog.cancel', "Отмена");
+		// allow-any-unicode-next-line
+		const savingButtonLabel = localize('automation.dialog.saving', "Сохранение…");
+		// allow-any-unicode-next-line
+		const captureErrorMessage = localize('automation.dialog.captureError', "Автоматизация не сохранена: не удалось получить конфигурацию сессии. Проверьте подключение провайдера и повторите попытку.");
 
 		const buildResult = (sessionConfigurationCapture: Exclude<AutomationSessionConfigurationCapture, { readonly kind: 'failed' }>): IAutomationDialogResult | undefined => {
 			const schedule: IAutomationSchedule = {
@@ -145,6 +154,7 @@ export class AutomationDialogService implements IAutomationDialogService {
 				scheduleHour: state.hour,
 				scheduleMinute: state.minute,
 				scheduleDay: state.day,
+				...(state.timeZoneId ? { timeZoneId: state.timeZoneId } : {}),
 			};
 			const prompt = getPrompt();
 			const sessionConfiguration = sessionConfigurationCapture.configuration;
@@ -162,6 +172,7 @@ export class AutomationDialogService implements IAutomationDialogService {
 					...(sessionConfigurationCapture.kind === 'captured' ? {
 						sessionTemplate: sessionTemplate ?? null,
 					} : {}),
+					delivery: state.delivery,
 					enabled: state.enabled,
 				};
 				return { kind: 'update', id: existing.id, value: patch };
@@ -169,7 +180,10 @@ export class AutomationDialogService implements IAutomationDialogService {
 			const create: ICreateAutomationOptions = {
 				name: state.name,
 				prompt,
-				schedule,
+				schedule: {
+					...schedule,
+					timeZoneId: state.timeZoneId ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || undefined),
+				},
 				target,
 				...(sessionTemplate
 					? { sessionTemplate }
@@ -178,6 +192,7 @@ export class AutomationDialogService implements IAutomationDialogService {
 						...(sessionConfiguration.mode !== undefined ? { mode: sessionConfiguration.mode } : {}),
 						...(sessionConfiguration.permissionLevel !== undefined ? { permissionLevel: sessionConfiguration.permissionLevel } : {}),
 					} : {}),
+				delivery: state.delivery,
 				enabled: state.enabled,
 			};
 			return { kind: 'create', value: create };
@@ -197,7 +212,7 @@ export class AutomationDialogService implements IAutomationDialogService {
 				return;
 			}
 			revalidate();
-			if (validation.nameError || validation.promptError || validation.folderError || validation.sessionTypeError || validation.branchError) {
+			if (validation.nameError || validation.promptError || validation.folderError || validation.sessionTypeError || validation.branchError || validation.telegramError) {
 				return;
 			}
 			if ((!state.isQuickChat && !state.folderUri) || !state.sessionTypeId || (state.isQuickChat && !state.providerId)) {
@@ -296,8 +311,10 @@ export class AutomationDialogService implements IAutomationDialogService {
 
 					const description = DOM.append(container, $('.automation-description'));
 					description.textContent = isEdit
-						? localize('automation.dialog.editDescription', "Update the schedule, prompt, or run target for this automation.")
-						: localize('automation.dialog.createDescription', "Define a prompt that will run on a schedule against the selected target.");
+						// allow-any-unicode-next-line
+						? localize('automation.dialog.editDescription', "Обновите расписание, промпт или цель запуска этой автоматизации.")
+						// allow-any-unicode-next-line
+						: localize('automation.dialog.createDescription', "Задайте промпт, который будет выполняться по расписанию для выбранной цели.");
 
 					const formPane = DOM.append(container, $('.automation-form-pane'));
 					const form = DOM.append(formPane, $('.automation-form'));
@@ -305,6 +322,7 @@ export class AutomationDialogService implements IAutomationDialogService {
 					getPrompt = handle.getPrompt;
 					getSessionConfiguration = handle.getSessionConfiguration;
 					getBranch = handle.getBranch;
+					isTelegramBindingReady = handle.isTelegramBindingReady;
 					waitForAutomationSessionSync = handle.waitForAutomationSessionSync;
 					setSaving = handle.setSaving;
 					showSessionConfigurationError = handle.showSessionConfigurationError;
@@ -322,7 +340,7 @@ export class AutomationDialogService implements IAutomationDialogService {
 					));
 					focusFirst = keyboardNavigation.focusFirst;
 					revalidate = () => {
-						updateSaveButtonState(saveButton, state, validation, form, getPrompt, getBranch);
+						updateSaveButtonState(saveButton, state, validation, form, getPrompt, getBranch, isTelegramBindingReady);
 						if (saveInProgress && saveButton) {
 							saveButton.enabled = false;
 						}

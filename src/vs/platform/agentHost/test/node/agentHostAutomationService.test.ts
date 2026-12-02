@@ -77,13 +77,13 @@ suite('AgentHostAutomationService', () => {
 		} as const;
 	}
 
-	function createService(execution?: Partial<IAgentHostAutomationExecution>): AgentHostAutomationService {
+	function createService(execution?: Partial<IAgentHostAutomationExecution>, telegram?: ConstructorParameters<typeof AgentHostAutomationService>[1]): AgentHostAutomationService {
 		const service = new AgentHostAutomationService({
 			isSessionTemplateAvailable: execution?.isSessionTemplateAvailable ?? (() => true),
 			createSession: execution?.createSession ?? (async () => { throw new Error('Unexpected session creation'); }),
 			startSession: execution?.startSession ?? (async () => { throw new Error('Unexpected session start'); }),
 			cancelSession: execution?.cancelSession ?? (async () => false),
-		}, stateManager, storageService, new NullLogService());
+		}, telegram, stateManager, storageService, new NullLogService());
 		return disposables.add(service);
 	}
 
@@ -385,6 +385,70 @@ suite('AgentHostAutomationService', () => {
 		}, {
 			run: AutomationRunStatus.Completed,
 			summary: AutomationRunStatus.Completed,
+		});
+	});
+
+	test('delivers telegram summary when arni.delivery is telegram', async () => {
+		const session = URI.parse('mock:/telegram-delivery-run');
+		const turnId = 'telegram-turn';
+		const deliveries: Array<{ runId: string; bindingId: string; text: string }> = [];
+		const delivered = new DeferredPromise<void>();
+		const service = createService({
+			createSession: async () => {
+				stateManager.createSession({
+					resource: session.toString(),
+					provider: 'mock',
+					title: '',
+					status: SessionStatus.Idle,
+					createdAt: new Date().toISOString(),
+					modifiedAt: new Date().toISOString(),
+				});
+				return session;
+			},
+			startSession: async createdSession => {
+				const chat = buildDefaultChatUri(createdSession);
+				stateManager.dispatchServerAction(chat, {
+					type: ActionType.ChatTurnStarted,
+					turnId,
+					startedAt: new Date().toISOString(),
+					message: { text: 'hello', origin: { kind: MessageKind.Automation } },
+				});
+				stateManager.dispatchServerAction(chat, {
+					type: ActionType.ChatTurnComplete,
+					turnId,
+					duration: 1,
+				});
+			},
+		}, {
+			binding: async () => ({ status: 'active', linkId: '', bindingId: 'bind-1', name: 'user', url: '' }),
+			startLink: async () => ({ status: 'waiting', linkId: '', bindingId: '', name: '', url: '' }),
+			confirm: async () => ({ status: 'active', linkId: '', bindingId: 'bind-1', name: 'user', url: '' }),
+			unlink: async () => { },
+			deliver: async (runId, bindingId, text) => {
+				deliveries.push({ runId, bindingId, text });
+				void delivered.complete();
+				return { status: 'sent', retryAfter: 0, error: '' };
+			},
+		});
+		const automation = definition();
+		automation._meta = { 'arni.delivery': 'telegram' };
+		await service.completeMigration();
+		await service.handleCreate({ ...createAction(), definition: automation });
+		await service.runAutomation({
+			channel: 'ahp-automations://',
+			automation: 'ahp-automation:/review-changes',
+			requestId: 'telegram-delivery-request',
+		});
+		await delivered.p;
+
+		assert.deepStrictEqual({
+			count: deliveries.length,
+			bindingId: deliveries[0]?.bindingId,
+			hasTitle: !!deliveries[0]?.text.includes(automation.title),
+		}, {
+			count: 1,
+			bindingId: 'bind-1',
+			hasTitle: true,
 		});
 	});
 

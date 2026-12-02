@@ -48,7 +48,12 @@ if ($nodeMajor -lt 20) {
 
 # npm
 $npmVersion = $null
-try { $npmVersion = (npm --version 2>$null) } catch {}
+try {
+    $npmVersion = & npm.cmd --version 2>$null
+    if (-not $npmVersion) {
+        $npmVersion = (& npm --version 2>&1 | Where-Object { $_ -match '^\d+\.\d+' } | Select-Object -First 1)
+    }
+} catch {}
 if (-not $npmVersion) {
     Write-Error "npm is not installed. Please install Node.js with npm."
     exit 1
@@ -87,7 +92,9 @@ $innoSetupPath = $null
 $innoSetupLocations = @(
     "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
     "${env:ProgramFiles}\Inno Setup 6\ISCC.exe",
-    "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+    "${env:ProgramFiles}\Inno Setup 7\ISCC.exe",
+    "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+    "C:\Program Files\Inno Setup 7\ISCC.exe"
 )
 foreach ($loc in $innoSetupLocations) {
     if (Test-Path $loc) {
@@ -191,7 +198,7 @@ if (-not $SkipInstaller -and -not $DevBuild) {
     Write-Host "[5/7] Building Windows installer..." -ForegroundColor Yellow
     Push-Location $RepoRoot
     try {
-        npm run gulp "vscode-win32-x64-inno-setup"
+        npm run gulp "vscode-win32-x64-user-setup"
         Write-Host "  Installer built successfully." -ForegroundColor Green
     } finally {
         Pop-Location
@@ -271,9 +278,9 @@ if ($artifactFiles) {
     Write-Host "Files:" -ForegroundColor Green
     foreach ($f in $artifactFiles) {
         $sizeMB = [math]::Round($f.Length / 1MB, 2)
-        Write-Host "  $($f.Name) ($sizeMB MB)" -ForegroundColor Green
+        Write-Host ("  {0} ({1} MB)" -f $f.Name, $sizeMB) -ForegroundColor Green
     }
 } else {
     Write-Host "Note: Artifact files may be in the .build/ directory." -ForegroundColor Yellow
-    Write-Host "Check: $RepoRoot\.build\win32-x64\" -ForegroundColor Yellow
+    Write-Host ("Check: {0}" -f (Join-Path $RepoRoot ".build\win32-x64")) -ForegroundColor Yellow
 }

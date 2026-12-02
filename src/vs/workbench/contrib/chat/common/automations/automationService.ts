@@ -78,6 +78,7 @@ export interface ICreateAutomationOptions {
 	readonly mode?: string;
 	/** @deprecated Compatibility input translated into {@link sessionTemplate}. */
 	readonly permissionLevel?: string;
+	readonly delivery?: 'arni' | 'telegram';
 	readonly enabled?: boolean;
 }
 
@@ -97,6 +98,7 @@ export interface IUpdateAutomationOptions {
 	readonly mode?: string | null;
 	/** @deprecated Compatibility input translated into {@link sessionTemplate}. */
 	readonly permissionLevel?: string | null;
+	readonly delivery?: 'arni' | 'telegram';
 	readonly enabled?: boolean;
 }
 
@@ -137,12 +139,14 @@ export function serializeAutomationEditableState(automation: IAutomationDescript
 			scheduleHour: automation.schedule.scheduleHour,
 			scheduleMinute: automation.schedule.scheduleMinute,
 			scheduleDay: automation.schedule.scheduleDay,
+			timeZoneId: automation.schedule.timeZoneId,
 		},
 		target,
 		sessionTemplate: automation.sessionTemplate,
 		modelId: automation.modelId,
 		mode: automation.mode,
 		permissionLevel: automation.permissionLevel ?? ChatPermissionLevel.Default,
+		delivery: automation.delivery ?? 'arni',
 		enabled: automation.enabled,
 	});
 }
