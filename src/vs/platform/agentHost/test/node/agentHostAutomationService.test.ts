@@ -17,7 +17,7 @@ import { SessionConfigKey } from '../../common/sessionConfigKeys.js';
 import { ActionType } from '../../common/state/sessionActions.js';
 import { AutomationMisfirePolicy, AutomationOperation, AutomationTriggerKind, type AutomationDefinition } from '../../common/state/protocol/channels-automation/state.js';
 import { AutomationRunOriginKind, AutomationRunStatus, type AutomationRunState } from '../../common/state/protocol/channels-automation-run/state.js';
-import { buildDefaultChatUri, MessageKind, ROOT_STATE_URI, SessionStatus } from '../../common/state/sessionState.js';
+import { buildDefaultChatUri, MessageKind, ResponsePartKind, ROOT_STATE_URI, SessionStatus } from '../../common/state/sessionState.js';
 import { AgentHostAutomationService, type IAgentHostAutomationExecution } from '../../node/agentHostAutomationService.js';
 import { AgentHostStateManager } from '../../node/agentHostStateManager.js';
 import { AgentHostStorageService, type IAgentHostStorageWriter } from '../../node/agentHostStorageService.js';
@@ -414,6 +414,11 @@ suite('AgentHostAutomationService', () => {
 					message: { text: 'hello', origin: { kind: MessageKind.Automation } },
 				});
 				stateManager.dispatchServerAction(chat, {
+					type: ActionType.ChatResponsePart,
+					turnId,
+					part: { kind: ResponsePartKind.Markdown, id: 'reply', content: 'telegram body from agent' },
+				});
+				stateManager.dispatchServerAction(chat, {
 					type: ActionType.ChatTurnComplete,
 					turnId,
 					duration: 1,
@@ -445,10 +450,12 @@ suite('AgentHostAutomationService', () => {
 			count: deliveries.length,
 			bindingId: deliveries[0]?.bindingId,
 			hasTitle: !!deliveries[0]?.text.includes(automation.title),
+			hasBody: !!deliveries[0]?.text.includes('telegram body from agent'),
 		}, {
 			count: 1,
 			bindingId: 'bind-1',
 			hasTitle: true,
+			hasBody: true,
 		});
 	});
 

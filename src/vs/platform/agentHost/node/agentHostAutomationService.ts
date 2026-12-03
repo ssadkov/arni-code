@@ -883,8 +883,10 @@ export class AgentHostAutomationService extends Disposable implements IAgentHost
 
 	private _readAssistantReply(session: string): string {
 		try {
-			const chat = URI.parse(buildDefaultChatUri(URI.parse(session)));
-			const turns = this._stateManager.getChatState(chat)?.turns ?? [];
+			// Chat entries are keyed by string URIs (`buildDefaultChatUri`). Looking up
+			// with a URI object via getChatState() misses the entry and yields an empty
+			// Telegram body (title + time only). Prefer the string-keyed helper.
+			const turns = this._stateManager.getDefaultChatState(URI.parse(session))?.turns ?? [];
 			for (let i = turns.length - 1; i >= 0; i--) {
 				const text = renderResponseMarkdown(turns[i]?.responseParts ?? []).trim();
 				if (text) {

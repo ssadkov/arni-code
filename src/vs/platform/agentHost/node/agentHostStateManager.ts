@@ -507,8 +507,11 @@ export class AgentHostStateManager extends Disposable {
 	}
 
 	/** Returns already-hydrated state without triggering resolution or I/O. */
-	getChatState(chat: URI): ChatState | undefined {
-		return this._chatEntries.get(chat)?.state;
+	getChatState(chat: URI | string): ChatState | undefined {
+		// Entries are stored under string URI keys (`buildDefaultChatUri` / summary.resource).
+		// Callers sometimes pass URI objects; coerce so lookups still hit.
+		const key = typeof chat === 'string' ? chat : chat.toString();
+		return this._chatEntries.get(key)?.state;
 	}
 
 	/**
