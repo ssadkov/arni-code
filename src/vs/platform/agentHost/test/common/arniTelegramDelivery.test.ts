@@ -5,10 +5,20 @@
 
 import assert from 'assert';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../base/test/common/utils.js';
-import { AUTOMATION_TELEGRAM_SUMMARY_MAX_LENGTH, buildAutomationTelegramSummary, tryValidateArniTelegramLink } from '../../common/arniTelegramDelivery.js';
+import { AUTOMATION_TELEGRAM_SUMMARY_MAX_LENGTH, buildAutomationTelegramSummary, toArniTelegramDeliveryRunId, tryValidateArniTelegramLink } from '../../common/arniTelegramDelivery.js';
 
 suite('Arni Telegram delivery summary', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
+
+	test('toArniTelegramDeliveryRunId keeps Lite-style ids and strips Agent Host URIs', () => {
+		assert.strictEqual(toArniTelegramDeliveryRunId('a1b2c3d4e5f64789a1b2c3d4e5f64789'), 'a1b2c3d4e5f64789a1b2c3d4e5f64789');
+		assert.strictEqual(
+			toArniTelegramDeliveryRunId('ahp-automation-run:///a1b2c3d4-e5f6-4789-a1b2-c3d4e5f64789'),
+			'a1b2c3d4-e5f6-4789-a1b2-c3d4e5f64789',
+		);
+		assert.strictEqual(toArniTelegramDeliveryRunId('short'), '');
+		assert.strictEqual(toArniTelegramDeliveryRunId(''), '');
+	});
 
 	test('buildAutomationTelegramSummary truncates like Arni Lite', () => {
 		// allow-any-unicode-next-line

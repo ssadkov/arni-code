@@ -3,6 +3,8 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { URI } from '../../../base/common/uri.js';
+
 export interface IArniTelegramState {
 	readonly status: string;
 	readonly linkId: string;
@@ -15,6 +17,34 @@ export interface IArniTelegramSendResult {
 	readonly status: string;
 	readonly retryAfter: number;
 	readonly error: string;
+}
+
+/**
+ * Backend `/api/telegram/deliveries` accepts only this id shape (see arni-backend
+ * `deliveryId`). Arni Lite uses Guid("N"); Agent Host run resources are URIs like
+ * `ahp-automation-run:///<uuid>` and must be reduced to the uuid leaf.
+ */
+const ARNI_TELEGRAM_DELIVERY_ID = /^[A-Za-z0-9_-]{8,80}$/;
+
+/** Maps a local automation run id/resource to a backend-safe delivery runId. */
+export function toArniTelegramDeliveryRunId(runId: string): string {
+	const value = (runId ?? '').trim();
+	if (!value) {
+		return '';
+	}
+	if (ARNI_TELEGRAM_DELIVERY_ID.test(value)) {
+		return value;
+	}
+	try {
+		const leaf = URI.parse(value).path.split('/').filter(Boolean).at(-1) ?? '';
+		if (ARNI_TELEGRAM_DELIVERY_ID.test(leaf)) {
+			return leaf;
+		}
+	} catch {
+		// Not a URI — fall through to charset stripping.
+	}
+	const stripped = value.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80);
+	return ARNI_TELEGRAM_DELIVERY_ID.test(stripped) ? stripped : '';
 }
 
 /** Truncates automation Telegram summaries the same way Arni Lite does. */

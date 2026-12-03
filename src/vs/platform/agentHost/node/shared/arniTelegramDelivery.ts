@@ -6,12 +6,13 @@
 import { streamToBuffer } from '../../../../base/common/buffer.js';
 import { CancellationToken } from '../../../../base/common/cancellation.js';
 import { ARNI_API_ORIGINS } from '../../common/arniApi.js';
-import { type IArniTelegramSendResult, type IArniTelegramState } from '../../common/arniTelegramDelivery.js';
+import { toArniTelegramDeliveryRunId, type IArniTelegramSendResult, type IArniTelegramState } from '../../common/arniTelegramDelivery.js';
 import { IRequestService } from '../../../request/common/request.js';
 
 export {
 	AUTOMATION_TELEGRAM_SUMMARY_MAX_LENGTH,
 	buildAutomationTelegramSummary,
+	toArniTelegramDeliveryRunId,
 	type IArniTelegramSendResult,
 	type IArniTelegramState,
 } from '../../common/arniTelegramDelivery.js';
@@ -64,8 +65,12 @@ export function createArniTelegramDelivery(requestService: IRequestService, read
 			await requestTelegramRaw(requestService, origin, token, 'DELETE', '/api/telegram/binding');
 		}),
 		deliver: (runId, bindingId, text) => withToken(async (origin, token) => {
+			const deliveryRunId = toArniTelegramDeliveryRunId(runId ?? '');
+			if (!deliveryRunId) {
+				throw new TelegramApiError('Telegram delivery run id is invalid.');
+			}
 			const body = await requestTelegramRaw(requestService, origin, token, 'POST', '/api/telegram/deliveries', {
-				runId: runId ?? '',
+				runId: deliveryRunId,
 				bindingId: bindingId ?? '',
 				text: text ?? '',
 			});

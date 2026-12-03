@@ -9,7 +9,7 @@ import { createDecorator } from '../../../../platform/instantiation/common/insta
 import { ICommandService } from '../../../../platform/commands/common/commands.js';
 import { IRequestService } from '../../../../platform/request/common/request.js';
 import { ARNI_API_ORIGINS, ARNI_EXCHANGE_WEB_SEARCH_SESSION_COMMAND, IArniSessionExchangeResult } from '../../../../platform/agentHost/common/arniApi.js';
-import { buildAutomationTelegramSummary, type IArniTelegramSendResult, type IArniTelegramState } from '../../../../platform/agentHost/common/arniTelegramDelivery.js';
+import { buildAutomationTelegramSummary, toArniTelegramDeliveryRunId, type IArniTelegramSendResult, type IArniTelegramState } from '../../../../platform/agentHost/common/arniTelegramDelivery.js';
 import { ARNI_PRODUCT_AUTH_PROVIDERS } from '../../../../workbench/services/authentication/common/arniProductAuth.js';
 import { IAuthenticationService } from '../../../../workbench/services/authentication/common/authentication.js';
 
@@ -58,7 +58,11 @@ export class ArniTelegramService implements IArniTelegramService {
 	}
 
 	async deliver(runId: string, bindingId: string, text: string): Promise<IArniTelegramSendResult> {
-		const body = await this.requestRaw('POST', '/api/telegram/deliveries', { runId, bindingId, text });
+		const deliveryRunId = toArniTelegramDeliveryRunId(runId);
+		if (!deliveryRunId) {
+			throw new Error('Telegram delivery run id is invalid.');
+		}
+		const body = await this.requestRaw('POST', '/api/telegram/deliveries', { runId: deliveryRunId, bindingId, text });
 		const parsed = parseJsonObject(body) ?? {};
 		return {
 			status: readString(parsed.status),

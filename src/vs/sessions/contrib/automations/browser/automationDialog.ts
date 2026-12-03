@@ -1200,10 +1200,12 @@ export function renderForm(
 	const telegramBindingReady = () => state.delivery !== 'telegram' || telegramBinding.status === 'active';
 	const applyTelegramBinding = (next: IArniTelegramState | undefined) => {
 		telegramActionError = '';
+		// Prefer server fields as-is. Keeping stale linkId/bindingId across status
+		// changes can confirm/deliver against the wrong row after unlink/re-link.
 		telegramBinding = {
 			status: next?.status?.trim() || 'none',
-			linkId: next?.linkId?.trim() || telegramBinding.linkId,
-			bindingId: next?.bindingId?.trim() || telegramBinding.bindingId,
+			linkId: next?.linkId?.trim() || '',
+			bindingId: next?.bindingId?.trim() || '',
 			name: next?.name ?? '',
 			url: next?.url ?? '',
 		};
