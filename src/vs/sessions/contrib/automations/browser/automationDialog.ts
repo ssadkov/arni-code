@@ -17,7 +17,7 @@ import { Codicon } from '../../../../base/common/codicons.js';
 import { Emitter, Event } from '../../../../base/common/event.js';
 import { KeyCode } from '../../../../base/common/keyCodes.js';
 import { Disposable, DisposableStore, IDisposable, MutableDisposable, toDisposable } from '../../../../base/common/lifecycle.js';
-import { autorun, constObservable, derived, disposableObservableValue, IObservable, ISettableObservable, observableSignalFromEvent, observableValue } from '../../../../base/common/observable.js';
+import { autorun, constObservable, derived, disposableObservableValue, IObservable, observableSignalFromEvent, observableValue } from '../../../../base/common/observable.js';
 import { isEqual } from '../../../../base/common/resources.js';
 import { URI } from '../../../../base/common/uri.js';
 import { ICodeEditorService } from '../../../../editor/browser/services/codeEditorService.js';
@@ -549,17 +549,17 @@ function setAutomationControlVisible(container: HTMLElement, visible: boolean): 
 	}
 }
 
-function getAutomationSessionToolbarResponsiveItems(toolbar: MenuWorkbenchToolBar, compactModelPicker?: ISettableObservable<boolean>): IChatInputPickerResponsiveLayoutItem[] {
+function getAutomationSessionToolbarResponsiveItems(toolbar: MenuWorkbenchToolBar): IChatInputPickerResponsiveLayoutItem[] {
 	const items: IChatInputPickerResponsiveLayoutItem[] = [];
 	for (let index = 0; index < toolbar.getItemsLength(); index++) {
 		const element = toolbar.getItemElement(index);
-		const action = toolbar.getItemAction(index);
-		if (!element || !action) {
+		if (!element) {
 			continue;
 		}
-		// Keep the model name visible beside the icon: compact mode drops the
-		// label and leaves only a sparkle, which is hard to read in this dialog.
-		const keepModelLabel = action.id === 'sessions.modelPicker';
+		// Match by DOM class: the action-view-item action id is empty, so
+		// `sessions.modelPicker` is not reliable here. Compact mode drops the
+		// model label and leaves only the icon.
+		const keepModelLabel = element.classList.contains('model-picker-item');
 		items.push({
 			element,
 			canShrink: !keepModelLabel,
@@ -567,7 +567,6 @@ function getAutomationSessionToolbarResponsiveItems(toolbar: MenuWorkbenchToolBa
 			setCompact: compact => {
 				if (keepModelLabel) {
 					element.classList.remove('compact-picker');
-					compactModelPicker?.set(false, undefined);
 					return;
 				}
 				element.classList.toggle('compact-picker', compact);
@@ -1675,11 +1674,12 @@ export function renderForm(
 		'aria-labelledby': sessionConfigurationLabel.id,
 	}));
 	const sessionConfigContainer = DOM.append(sessionConfiguration, $('.automation-session-config.sessions-chat-config-toolbar'));
-	const compactModelPicker = observableValue(sessionConfigContainer, false);
+	// Never compact the model chip in this dialog: width-driven compact mode
+	// hides the label and leaves only the icon next to the agent chip.
 	const sessionConfigToolbar = disposables.add(createNewSessionConfigToolbar(
 		sessionConfigContainer,
 		scopedInstantiationService,
-		compactModelPicker,
+		constObservable(false),
 		// allow-any-unicode-next-line
 		localize('automation.form.sessionConfigurationOptions', "Параметры конфигурации сессии"),
 	));
@@ -1691,7 +1691,7 @@ export function renderForm(
 		localize('automation.form.sessionControls', "Элементы управления сессией"),
 	));
 	const sessionConfigLayout = disposables.add(new ChatInputPickerResponsiveLayout('AutomationDialog.sessionConfig', sessionConfigContainer, {
-		getItems: () => getAutomationSessionToolbarResponsiveItems(sessionConfigToolbar, compactModelPicker),
+		getItems: () => getAutomationSessionToolbarResponsiveItems(sessionConfigToolbar),
 		hasOverflow: () => sessionConfigToolbar.hasOverflow(),
 		relayout: () => sessionConfigToolbar.relayout(),
 	}));
