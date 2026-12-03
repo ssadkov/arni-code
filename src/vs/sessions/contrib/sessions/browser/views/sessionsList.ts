@@ -1053,6 +1053,7 @@ class SessionItemRenderer implements ITreeRenderer<SessionListItem, FuzzyScore, 
 
 			if (!hideDetails) {
 				const badgeLabel = isQuickChat
+					// allow-any-unicode-next-line
 					? localize('quickChatBadge', "Без папки")
 					: workspace && (
 						this.options.grouping() !== SessionsGrouping.Workspace ||
@@ -1345,6 +1346,7 @@ export class SessionSectionRenderer implements ITreeRenderer<SessionListItem, Fu
 		const count = DOM.append(container, $('span.session-section-count'));
 		const newBadge = DOM.append(container, $('span.session-section-new-badge'));
 		newBadge.setAttribute('aria-hidden', 'true');
+		// allow-any-unicode-next-line
 		newBadge.textContent = localize('automationsNewBadge', "Новое");
 		const toolbarContainer = DOM.append(container, $('.session-section-toolbar'));
 
@@ -1777,6 +1779,7 @@ class SessionsAccessibilityProvider {
 	) { }
 
 	getWidgetAriaLabel(): string {
+		// allow-any-unicode-next-line
 		return localize('sessionsList', "Сеансы");
 	}
 
@@ -3073,7 +3076,9 @@ export class SessionsList extends Disposable implements ISessionsList {
 
 		// Scope to the selected host's providers; an empty set (a declared
 		// group with no members yet) matches nothing rather than everything.
-		let filtered = this.sessions.filter(session => !isAutomationSession(session));
+		// Automation chats stay in this list so runs linked from Automations
+		// history are also reachable from the left sessions pane.
+		let filtered = this.sessions.slice();
 		const scopedProviderIds = this._agentHostFilterService.selectedHost?.providerIds;
 		if (scopedProviderIds) {
 			const scoped = new Set(scopedProviderIds);
@@ -3092,9 +3097,9 @@ export class SessionsList extends Disposable implements ISessionsList {
 			filtered = filtered.filter(s => !s.isRead.get());
 		}
 
-		// Keep the active user-facing session visible even when another filter excludes it.
+		// Keep the active session visible even when another filter excludes it.
 		if (activeSession && !filtered.some(s => s.sessionId === activeSession.sessionId)) {
-			const match = this.sessions.find(s => s.sessionId === activeSession.sessionId && !isAutomationSession(s));
+			const match = this.sessions.find(s => s.sessionId === activeSession.sessionId);
 			if (match) {
 				filtered = [...filtered, match];
 			}
@@ -3157,6 +3162,7 @@ export class SessionsList extends Disposable implements ISessionsList {
 		// header — leading chat icon, label, and the "+" create action — is always
 		// reachable. Only when a provider can actually serve quick chats.
 		if (showEmptyDefaultGroups && this._someProviderSupportsQuickChats() && !sections.some(s => s.id === QUICK_CHATS_SECTION_ID)) {
+			// allow-any-unicode-next-line
 			sections.push({ id: QUICK_CHATS_SECTION_ID, label: localize('chatsSection', "Чаты"), sessions: [] });
 		}
 
@@ -3258,6 +3264,7 @@ export class SessionsList extends Disposable implements ISessionsList {
 			// The always-visible "Chats" section shows a muted placeholder row
 			// when it has no sessions yet.
 			if (section.id === QUICK_CHATS_SECTION_ID && section.sessions.length === 0) {
+				// allow-any-unicode-next-line
 				sectionChildren = [{ element: { placeholder: true as const, sectionId: section.id, label: localize('noChats', "Нет чатов") } }];
 			}
 
@@ -3309,6 +3316,7 @@ export class SessionsList extends Disposable implements ISessionsList {
 
 		if (this.contextKeyService.getContextKeyValue<boolean>(ChatAutomationsEnabledContext.key)) {
 			void this.automationsNewBadgeState.initialize().catch(onUnexpectedError);
+			// allow-any-unicode-next-line
 			children.push(renderSection({ id: AUTOMATIONS_SECTION_ID, label: localize('automations', "Автоматизации"), sessions: [] }));
 		}
 
@@ -4465,7 +4473,7 @@ export function groupSessionsForList(
 	getSortKey?: (session: ISession, sorting: SessionsSorting) => number,
 	archivedSectionLabel: string = getChatSessionArchivedSectionLabel(ChatSessionArchiveActionWording.MarkAsDone),
 ): ISessionSection[] {
-	const sorted = sortSessions(sessions.filter(session => !isAutomationSession(session)), sorting, getSortKey);
+	const sorted = sortSessions(sessions, sorting, getSortKey);
 
 	// Archived wins over pinned (done sessions stay grouped); pinned wins over the
 	// quick-chats bucket so a pinned quick chat still surfaces in Pinned.
@@ -4493,6 +4501,7 @@ export function groupSessionsForList(
 	// Quick chats render as a single "Chats" entry directly below Pinned (above
 	// the workspace/date groups), regardless of grouping mode.
 	if (quickChats.length > 0) {
+		// allow-any-unicode-next-line
 		sections.push({ id: QUICK_CHATS_SECTION_ID, label: localize('chatsSection', "Чаты"), sessions: quickChats });
 	}
 

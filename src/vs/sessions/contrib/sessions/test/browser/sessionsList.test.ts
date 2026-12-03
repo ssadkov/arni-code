@@ -929,7 +929,7 @@ suite('Sessions - SessionsList', () => {
 			assert.deepStrictEqual(sections[1].sessions.map(s => s.sessionId), ['quick']);
 		});
 
-		test('excludes automation sessions from every section', () => {
+		test('includes automation sessions in the same sections as regular chats', () => {
 			const sessions = [
 				createSession('workspace-automation', { workspaceLabel: 'Alpha', isAutomation: true }),
 				createSession('quick-automation', { isAutomation: true }),
@@ -947,7 +947,10 @@ suite('Sessions - SessionsList', () => {
 				id: section.id,
 				sessions: section.sessions.map(session => session.sessionId),
 			})), [
+				{ id: 'pinned', sessions: ['workspace-automation'] },
+				{ id: 'quickchats', sessions: ['quick-automation'] },
 				{ id: 'workspace:Gamma', sessions: ['visible'] },
+				{ id: 'archived', sessions: ['archived-automation'] },
 			]);
 		});
 	});

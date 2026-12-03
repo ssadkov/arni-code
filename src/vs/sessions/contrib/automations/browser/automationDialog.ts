@@ -557,15 +557,20 @@ function getAutomationSessionToolbarResponsiveItems(toolbar: MenuWorkbenchToolBa
 		if (!element || !action) {
 			continue;
 		}
+		// Keep the model name visible beside the icon: compact mode drops the
+		// label and leaves only a sparkle, which is hard to read in this dialog.
+		const keepModelLabel = action.id === 'sessions.modelPicker';
 		items.push({
 			element,
-			canShrink: true,
-			isCompact: () => element.classList.contains('compact-picker'),
+			canShrink: !keepModelLabel,
+			isCompact: () => keepModelLabel ? false : element.classList.contains('compact-picker'),
 			setCompact: compact => {
-				element.classList.toggle('compact-picker', compact);
-				if (action.id === 'sessions.modelPicker') {
-					compactModelPicker?.set(compact, undefined);
+				if (keepModelLabel) {
+					element.classList.remove('compact-picker');
+					compactModelPicker?.set(false, undefined);
+					return;
 				}
+				element.classList.toggle('compact-picker', compact);
 			},
 		});
 	}
