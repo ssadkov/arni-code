@@ -341,6 +341,8 @@ function packageTask(platform: string, arch: string, sourceFolderName: string, d
 				json.commit = commit;
 				json.date = readISODate(out);
 				json.checksums = checksums;
+				// product.json carries the VS Code engine version; package.json carries the Arni release number.
+				json.vscodeVersion = json.vscodeVersion ?? json.version;
 				json.version = version;
 				json.copilotVersions = {
 					runtime: getLockedPackageVersion('@github/copilot'),
