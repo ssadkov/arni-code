@@ -568,11 +568,11 @@ class AutomationCardsSection extends Disposable {
 		const createButton = this.emptyStateDisposables.add(new Button(this.emptyContainer, {
 			...defaultButtonStyles,
 			// allow-any-unicode-next-line
-			title: localize('createAutomation', "Создать автоматизацию"),
+			title: localize('createAutomation', "Новая задача"),
 		}));
 		this.emptyCreateButton = createButton;
 		// allow-any-unicode-next-line
-		createButton.label = localize('createAutomation', "Создать автоматизацию");
+		createButton.label = localize('createAutomation', "Новая задача");
 		createButton.element.classList.add('automations-cards-create-button');
 		this.emptyStateDisposables.add(createButton.onDidClick(() => this.openCreateDialog()));
 	}
@@ -638,10 +638,10 @@ class AutomationCardsSection extends Disposable {
 		const createButton = this.stateDisposables.add(new Button(container, {
 			...defaultButtonStyles,
 			// allow-any-unicode-next-line
-			title: localize('createAutomation', "Создать автоматизацию"),
+			title: localize('createAutomation', "Новая задача"),
 		}));
 		// allow-any-unicode-next-line
-		createButton.label = localize('createAutomation', "Создать автоматизацию");
+		createButton.label = localize('createAutomation', "Новая задача");
 		createButton.element.classList.add('automations-cards-state-create-button');
 		this.stateDisposables.add(createButton.onDidClick(() => this.openCreateDialog()));
 		return createButton;
@@ -1425,7 +1425,7 @@ async function confirmAndDeleteAutomation(
 export class AutomationsCustomView extends AbstractCustomView {
 
 	// allow-any-unicode-next-line
-	readonly title: IObservable<string> = constObservable(localize('automationsTitle', "Автоматизации"));
+	readonly title: IObservable<string> = constObservable(localize('automationsTitle', "Запланировано"));
 	override readonly description: IObservable<string | undefined> = constObservable(
 		// allow-any-unicode-next-line
 		localize('automationsDescription', "Запускайте сессии агента автоматически с выбранной периодичностью."));
@@ -1623,7 +1623,7 @@ registerAction2(class NewAutomationAction extends Action2 {
 		super({
 			id: 'sessionsView.newAutomation',
 			// allow-any-unicode-next-line
-			title: localize2('newAutomation', "Новая автоматизация"),
+			title: localize2('newAutomation', "Новая задача"),
 			precondition: ChatAutomationsEnabledContext,
 			menu: [{ id: Menus.CustomViewAutomations, group: 'navigation', order: 1, when: ContextKeyExpr.and(ChatAutomationsEnabledContext, AutomationsHasItemsContext) }],
 		});

@@ -97,7 +97,7 @@ function createFocusRestorer(layoutService: IAgentWorkbenchLayoutService): () =>
 
 export function buildAutomationsAccessibleContent(automations: readonly IAutomationDescriptor[], runs: readonly IAutomationRun[], catalogueState: AutomationCatalogueState): string {
 	// allow-any-unicode-next-line
-	const lines = [localize('automationsAccessibleView.title', "Автоматизации")];
+	const lines = [localize('automationsAccessibleView.title', "Запланировано")];
 	if (automations.length > 0) {
 		if (catalogueState === 'loading') {
 			// allow-any-unicode-next-line

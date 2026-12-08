@@ -137,7 +137,7 @@ export class AutomationDialogService implements IAutomationDialogService {
 			// allow-any-unicode-next-line
 			? localize('automation.dialog.editTitle', "Изменить автоматизацию")
 			// allow-any-unicode-next-line
-			: localize('automation.dialog.createTitle', "Новая автоматизация");
+			: localize('automation.dialog.createTitle', "Новая задача");
 
 		// allow-any-unicode-next-line
 		const saveButtonLabel = isEdit ? localize('automation.dialog.save', "Сохранить") : localize('automation.dialog.create', "Создать");

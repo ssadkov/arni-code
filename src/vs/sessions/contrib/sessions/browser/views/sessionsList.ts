@@ -3317,7 +3317,7 @@ export class SessionsList extends Disposable implements ISessionsList {
 		if (this.contextKeyService.getContextKeyValue<boolean>(ChatAutomationsEnabledContext.key)) {
 			void this.automationsNewBadgeState.initialize().catch(onUnexpectedError);
 			// allow-any-unicode-next-line
-			children.push(renderSection({ id: AUTOMATIONS_SECTION_ID, label: localize('automations', "Автоматизации"), sessions: [] }));
+			children.push(renderSection({ id: AUTOMATIONS_SECTION_ID, label: localize('automations', "Запланировано"), sessions: [] }));
 		}
 
 		const pinnedSection = sections.find(s => s.id === 'pinned');
