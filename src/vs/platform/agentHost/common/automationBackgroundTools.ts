@@ -9,8 +9,6 @@
  */
 const AUTOMATION_BACKGROUND_TOOL_ALLOWLIST = new Set([
 	// Lite / shared
-	'web_search',
-	'WebSearch',
 	'list_files',
 	'ListFiles',
 	'read_file',
@@ -36,17 +34,18 @@ const AUTOMATION_BACKGROUND_TOOL_ALLOWLIST = new Set([
 
 /**
  * True when a tool name is allowed for automation background runs.
- * Without a workspace folder, only web search is allowed (Lite parity).
+ * Web search and reading web pages are allowed with or without a workspace
+ * folder; file tools need the selected folder.
  */
 export function isAutomationBackgroundToolAllowed(toolName: string, hasWorkspaceFolder: boolean): boolean {
 	const bare = bareToolName(toolName);
-	if (isWebSearchTool(bare) || isWebSearchTool(toolName)) {
+	if (isWebTool(bare)) {
 		return true;
 	}
 	if (!hasWorkspaceFolder) {
 		return false;
 	}
-	if (AUTOMATION_BACKGROUND_TOOL_ALLOWLIST.has(bare) || AUTOMATION_BACKGROUND_TOOL_ALLOWLIST.has(toolName)) {
+	if (AUTOMATION_BACKGROUND_TOOL_ALLOWLIST.has(bare)) {
 		return true;
 	}
 	// Fail closed: unknown provider tools are denied.
@@ -54,10 +53,16 @@ export function isAutomationBackgroundToolAllowed(toolName: string, hasWorkspace
 }
 
 export const AUTOMATION_BACKGROUND_TOOL_DENIED_MESSAGE =
-	'This background run cannot ask for confirmation or use that tool. Automations may only read the selected folder and search.';
+	'This background run cannot ask for confirmation or use that tool. Automations may only read the selected folder, search the web and read web pages.';
+
+/** Claude sees the host's own server tools, such as `search_web`, under this MCP prefix. */
+const HOST_SERVER_TOOL_MCP_PREFIX = 'mcp__host__';
 
 function bareToolName(toolName: string): string {
-	// MCP tools are namespaced as mcp__server__tool; never allow those here.
+	if (toolName.startsWith(HOST_SERVER_TOOL_MCP_PREFIX)) {
+		return toolName.slice(HOST_SERVER_TOOL_MCP_PREFIX.length);
+	}
+	// Other MCP tools are namespaced as mcp__server__tool; never allow those here.
 	if (toolName.startsWith('mcp__')) {
 		return toolName;
 	}
@@ -65,6 +70,19 @@ function bareToolName(toolName: string): string {
 	return parts[parts.length - 1] || toolName;
 }
 
-function isWebSearchTool(bare: string): boolean {
-	return bare === 'web_search' || bare === 'WebSearch';
+/**
+ * Read-only web tools: the Copilot CLI's and Claude's builtin search and
+ * fetch, and Arni's `search_web` server tool, which Arni models use instead of
+ * the builtin search.
+ */
+const AUTOMATION_BACKGROUND_WEB_TOOLS = new Set([
+	'web_search',
+	'WebSearch',
+	'search_web',
+	'web_fetch',
+	'WebFetch',
+]);
+
+function isWebTool(bare: string): boolean {
+	return AUTOMATION_BACKGROUND_WEB_TOOLS.has(bare);
 }

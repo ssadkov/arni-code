@@ -55,7 +55,7 @@ suite('Automation target guidance', () => {
 		sessionType: { id: 'local-agent', label: 'Local', icon: Codicon.terminal, authRequirement: SessionTypeAuthRequirement.GitHub },
 	};
 
-	test('explains missing targets and the workspace dependency of a single available agent', () => {
+	test('explains missing targets and stays quiet when an agent is available', () => {
 		const cloudTarget = { ...createFormState(), providerId: cloud.providerId, sessionTypeId: cloud.sessionType.id };
 		const localTarget = { ...createFormState(), providerId: local.providerId, sessionTypeId: local.sessionType.id };
 		assert.deepStrictEqual({
@@ -68,11 +68,13 @@ suite('Automation target guidance', () => {
 			retainedUnavailableAgent: getAutomationTargetHint(cloudTarget, [local]),
 			retainedUnavailableProvider: getAutomationTargetHint({ ...localTarget, providerId: 'unavailable' }, [local]),
 		}, {
-			unselected: 'Choose a workspace or No workspace to see which agents can run this automation.',
-			cloud: 'Only Cloud is available for this workspace. Change the workspace to use a different agent.',
-			local: 'Only Local is available for this workspace. Change the workspace to use a different agent.',
-			quickChat: 'Only Local is available without a workspace. Choose a workspace to use a different agent.',
-			unavailable: 'No agents are currently available for this target.',
+			// allow-any-unicode-next-line
+			unselected: 'Выберите рабочую область или «Без папки», чтобы увидеть, какие агенты могут запускать эту автоматизацию.',
+			cloud: undefined,
+			local: undefined,
+			quickChat: undefined,
+			// allow-any-unicode-next-line
+			unavailable: 'Для этой цели сейчас нет доступных агентов.',
 			multiple: undefined,
 			retainedUnavailableAgent: undefined,
 			retainedUnavailableProvider: undefined,

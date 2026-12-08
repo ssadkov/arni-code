@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { IAgentServerToolDefinition, IAgentServerToolHost } from '../../common/agentServerTools.js';
-import { isAutomationBackgroundToolAllowed } from '../../common/automationBackgroundTools.js';
+import { AUTOMATION_BACKGROUND_TOOL_DENIED_MESSAGE, isAutomationBackgroundToolAllowed } from '../../common/automationBackgroundTools.js';
 import { isAgentHostAutomationSession } from '../../common/meta/automationMeta.js';
 import { ActionType } from '../../common/state/protocol/common/actions.js';
 import { parseRequiredSessionUriFromChatUri, type StringOrMarkdown, type ToolDefinition, type URI } from '../../common/state/sessionState.js';
@@ -258,7 +258,7 @@ export class AgentServerToolHost implements IAgentHostServerToolService {
 			throw new Error(`Server tool "${toolName}" is disabled.`);
 		}
 		if (this._isAutomationSession(chatUri) && !this._isAutomationBackgroundServerToolAllowed(name)) {
-			throw new Error('This background run cannot ask for confirmation or use that tool. Automations may only read the selected folder and search.');
+			throw new Error(AUTOMATION_BACKGROUND_TOOL_DENIED_MESSAGE);
 		}
 		return group.execute(this._stateManager, this._executionContext(chatUri, providerSessionId), name, rawArgs);
 	}
@@ -295,7 +295,7 @@ export class AgentServerToolHost implements IAgentHostServerToolService {
 	}
 
 	private _isAutomationBackgroundServerToolAllowed(toolName: string): boolean {
-		// Among host server tools, automations may only use web search (Lite profile).
+		// Among host server tools, automations may only use web tools (Lite profile).
 		return isAutomationBackgroundToolAllowed(toolName, false);
 	}
 }

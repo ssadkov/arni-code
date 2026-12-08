@@ -526,15 +526,6 @@ export function getAutomationTargetHint(target: Pick<IFormState, 'isQuickChat' |
 		// allow-any-unicode-next-line
 		return localize('automation.form.targetHint.unavailable', "Для этой цели сейчас нет доступных агентов.");
 	}
-	if (sessionTypes.length === 1
-		&& sessionTypes[0].sessionType.id === target.sessionTypeId
-		&& (!target.providerId || sessionTypes[0].providerId === target.providerId)) {
-		return target.isQuickChat
-			// allow-any-unicode-next-line
-			? localize('automation.form.targetHint.singleQuickChat', "Без рабочей области доступен только {0}. Выберите рабочую область, чтобы использовать другого агента.", sessionTypes[0].sessionType.label)
-			// allow-any-unicode-next-line
-			: localize('automation.form.targetHint.singleWorkspace', "Для этой рабочей области доступен только {0}. Смените рабочую область, чтобы использовать другого агента.", sessionTypes[0].sessionType.label);
-	}
 	return undefined;
 }
 

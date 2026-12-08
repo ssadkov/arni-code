@@ -68,6 +68,7 @@ interface IAutomationCardEntry {
 	readonly main: HTMLButtonElement;
 	readonly actions: HTMLElement;
 	readonly runButton: IButton;
+	readonly editButton: IButton;
 	readonly deleteButton: IButton;
 	readonly canDeleteContext: IContextKey<boolean>;
 	readonly canDisableContext: IContextKey<boolean>;
@@ -429,6 +430,17 @@ class AutomationCardsSection extends Disposable {
 		}));
 
 		// allow-any-unicode-next-line
+		const editBtn = this.createIconButton(buttonBar, Codicon.edit, localize('editAutomation', "Изменить"), this.automationService.canUpdateAutomation?.(automation.id) === false);
+		disposables.add(editBtn.onDidClick(e => {
+			e?.stopPropagation();
+			const currentAutomation = this.latestAutomations.get(automation.id);
+			if (!currentAutomation || this.automationService.canUpdateAutomation?.(automation.id) === false) {
+				return;
+			}
+			void this.openEditDialog(currentAutomation);
+		}));
+
+		// allow-any-unicode-next-line
 		const deleteBtn = this.createIconButton(buttonBar, Codicon.trash, localize('deleteAutomation', "Удалить"), this.automationService.canDeleteAutomation?.(automation.id) === false);
 		disposables.add(deleteBtn.onDidClick(() => {
 			const currentAutomation = this.latestAutomations.get(automation.id);
@@ -458,6 +470,7 @@ class AutomationCardsSection extends Disposable {
 			main,
 			actions,
 			runButton: runBtn,
+			editButton: editBtn,
 			deleteButton: deleteBtn,
 			canDeleteContext,
 			canDisableContext,
@@ -476,6 +489,7 @@ class AutomationCardsSection extends Disposable {
 	private updateCard(card: IAutomationCardEntry, automation: IAutomationDescriptor, previous?: IAutomationDescriptor): void {
 		card.main.disabled = this.automationService.canUpdateAutomation?.(automation.id) === false;
 		card.runButton.enabled = this.automationService.canRunAutomation?.(automation.id) !== false;
+		card.editButton.enabled = this.automationService.canUpdateAutomation?.(automation.id) !== false;
 		card.deleteButton.enabled = this.automationService.canDeleteAutomation?.(automation.id) !== false;
 		card.canDeleteContext.set(this.automationService.canDeleteAutomation?.(automation.id) !== false);
 		card.canDisableContext.set(automation.enabled && this.automationService.canUpdateAutomation?.(automation.id) !== false);
