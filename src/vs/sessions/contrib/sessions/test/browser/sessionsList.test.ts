@@ -304,8 +304,8 @@ suite('Sessions - SessionsList', () => {
 				before,
 				after: row?.getAttribute('aria-label'),
 			}, {
-				before: 'Автоматизации, new feature',
-				after: 'Автоматизации',
+				before: 'Запланировано, new feature',
+				after: 'Запланировано',
 			});
 		});
 

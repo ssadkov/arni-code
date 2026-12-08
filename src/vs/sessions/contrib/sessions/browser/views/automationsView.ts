@@ -68,6 +68,7 @@ interface IAutomationCardEntry {
 	readonly main: HTMLButtonElement;
 	readonly actions: HTMLElement;
 	readonly runButton: IButton;
+	readonly editButton: IButton;
 	readonly deleteButton: IButton;
 	readonly canDeleteContext: IContextKey<boolean>;
 	readonly canDisableContext: IContextKey<boolean>;
@@ -429,6 +430,17 @@ class AutomationCardsSection extends Disposable {
 		}));
 
 		// allow-any-unicode-next-line
+		const editBtn = this.createIconButton(buttonBar, Codicon.edit, localize('editAutomation', "Изменить"), this.automationService.canUpdateAutomation?.(automation.id) === false);
+		disposables.add(editBtn.onDidClick(e => {
+			e?.stopPropagation();
+			const currentAutomation = this.latestAutomations.get(automation.id);
+			if (!currentAutomation || this.automationService.canUpdateAutomation?.(automation.id) === false) {
+				return;
+			}
+			void this.openEditDialog(currentAutomation);
+		}));
+
+		// allow-any-unicode-next-line
 		const deleteBtn = this.createIconButton(buttonBar, Codicon.trash, localize('deleteAutomation', "Удалить"), this.automationService.canDeleteAutomation?.(automation.id) === false);
 		disposables.add(deleteBtn.onDidClick(() => {
 			const currentAutomation = this.latestAutomations.get(automation.id);
@@ -458,6 +470,7 @@ class AutomationCardsSection extends Disposable {
 			main,
 			actions,
 			runButton: runBtn,
+			editButton: editBtn,
 			deleteButton: deleteBtn,
 			canDeleteContext,
 			canDisableContext,
@@ -476,6 +489,7 @@ class AutomationCardsSection extends Disposable {
 	private updateCard(card: IAutomationCardEntry, automation: IAutomationDescriptor, previous?: IAutomationDescriptor): void {
 		card.main.disabled = this.automationService.canUpdateAutomation?.(automation.id) === false;
 		card.runButton.enabled = this.automationService.canRunAutomation?.(automation.id) !== false;
+		card.editButton.enabled = this.automationService.canUpdateAutomation?.(automation.id) !== false;
 		card.deleteButton.enabled = this.automationService.canDeleteAutomation?.(automation.id) !== false;
 		card.canDeleteContext.set(this.automationService.canDeleteAutomation?.(automation.id) !== false);
 		card.canDisableContext.set(automation.enabled && this.automationService.canUpdateAutomation?.(automation.id) !== false);
@@ -568,11 +582,11 @@ class AutomationCardsSection extends Disposable {
 		const createButton = this.emptyStateDisposables.add(new Button(this.emptyContainer, {
 			...defaultButtonStyles,
 			// allow-any-unicode-next-line
-			title: localize('createAutomation', "Создать автоматизацию"),
+			title: localize('createAutomation', "Новая задача"),
 		}));
 		this.emptyCreateButton = createButton;
 		// allow-any-unicode-next-line
-		createButton.label = localize('createAutomation', "Создать автоматизацию");
+		createButton.label = localize('createAutomation', "Новая задача");
 		createButton.element.classList.add('automations-cards-create-button');
 		this.emptyStateDisposables.add(createButton.onDidClick(() => this.openCreateDialog()));
 	}
@@ -638,10 +652,10 @@ class AutomationCardsSection extends Disposable {
 		const createButton = this.stateDisposables.add(new Button(container, {
 			...defaultButtonStyles,
 			// allow-any-unicode-next-line
-			title: localize('createAutomation', "Создать автоматизацию"),
+			title: localize('createAutomation', "Новая задача"),
 		}));
 		// allow-any-unicode-next-line
-		createButton.label = localize('createAutomation', "Создать автоматизацию");
+		createButton.label = localize('createAutomation', "Новая задача");
 		createButton.element.classList.add('automations-cards-state-create-button');
 		this.stateDisposables.add(createButton.onDidClick(() => this.openCreateDialog()));
 		return createButton;
@@ -1425,7 +1439,7 @@ async function confirmAndDeleteAutomation(
 export class AutomationsCustomView extends AbstractCustomView {
 
 	// allow-any-unicode-next-line
-	readonly title: IObservable<string> = constObservable(localize('automationsTitle', "Автоматизации"));
+	readonly title: IObservable<string> = constObservable(localize('automationsTitle', "Запланировано"));
 	override readonly description: IObservable<string | undefined> = constObservable(
 		// allow-any-unicode-next-line
 		localize('automationsDescription', "Запускайте сессии агента автоматически с выбранной периодичностью."));
@@ -1623,7 +1637,7 @@ registerAction2(class NewAutomationAction extends Action2 {
 		super({
 			id: 'sessionsView.newAutomation',
 			// allow-any-unicode-next-line
-			title: localize2('newAutomation', "Новая автоматизация"),
+			title: localize2('newAutomation', "Новая задача"),
 			precondition: ChatAutomationsEnabledContext,
 			menu: [{ id: Menus.CustomViewAutomations, group: 'navigation', order: 1, when: ContextKeyExpr.and(ChatAutomationsEnabledContext, AutomationsHasItemsContext) }],
 		});
