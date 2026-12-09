@@ -55,22 +55,8 @@
 	margin: 0 0 14px;
 }
 
-.starter-project-idea {
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
-	padding: 12px;
-	border: 1px solid var(--vscode-input-border, var(--vscode-widget-border));
-	border-radius: 8px;
-	background: var(--vscode-input-background);
-}
-
-.starter-project-idea:focus-within {
-	border-color: var(--vscode-focusBorder);
-}
-
 .starter-project-create {
-	align-self: flex-end;
+	flex-shrink: 0;
 	padding: 7px 16px;
 	border: 0;
 	border-radius: 4px;
@@ -82,17 +68,16 @@
 }
 
 .starter-project-model {
-	flex: 1;
 	min-width: 0;
 	text-align: left;
-	max-width: 100%;
 	white-space: normal;
 }
 
 .starter-project-actions {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: 10px;
+	gap: 16px;
 }
 
 .starter-project-create:hover {

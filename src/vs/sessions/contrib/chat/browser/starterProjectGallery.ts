@@ -278,16 +278,15 @@ export class StarterProjectGallery extends Disposable {
 		dom.append(this.element, dom.$('h2.starter-project-gallery-title')).textContent = localize('starterProjects.heading', "Идеи для начала");
 		dom.append(this.element, dom.$('p.starter-project-gallery-description')).textContent = localize('starterProjects.intro', "Создайте новый проект или выберите идею — задача появится в поле ввода, допишите её и отправьте. Для проектов Arni создаст папку с правилами.");
 
-		const ideaRow = dom.append(this.element, dom.$('.starter-project-idea'));
-		const actions = dom.append(ideaRow, dom.$('.starter-project-actions'));
-		this.modelPickerButton = dom.append(actions, dom.$('button.starter-project-link.starter-project-model')) as HTMLButtonElement;
-		this.modelPickerButton.type = 'button';
-		this.modelPickerButton.setAttribute('aria-haspopup', 'dialog');
-		this.modelPickerButton.textContent = localize('starterProjects.chooseModel', "Выбрать модель");
+		const actions = dom.append(this.element, dom.$('.starter-project-actions'));
 		this._createButton = dom.append(actions, dom.$('button.starter-project-create')) as HTMLButtonElement;
 		this._createButton.type = 'button';
 		this._createButton.textContent = localize('starterProjects.create', "Создать новый проект");
 		this._register(dom.addDisposableListener(this._createButton, dom.EventType.CLICK, () => void this._createNewProject()));
+		this.modelPickerButton = dom.append(actions, dom.$('button.starter-project-link.starter-project-model')) as HTMLButtonElement;
+		this.modelPickerButton.type = 'button';
+		this.modelPickerButton.setAttribute('aria-haspopup', 'dialog');
+		this.modelPickerButton.textContent = localize('starterProjects.chooseModel', "Выбрать модель");
 
 		dom.append(this.element, dom.$('p.starter-project-cards-heading')).textContent = localize('starterProjects.readyIdeas', "Или начните с готовой идеи:");
 		this._cards = dom.append(this.element, dom.$('.starter-project-cards'));
