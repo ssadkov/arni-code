@@ -34,7 +34,7 @@ import { IBrowserWorkbenchEnvironmentService } from '../../environment/browser/e
 import { IDefaultLogLevelsService } from '../../log/common/defaultLogLevels.js';
 import { ExtensionHostExitCode, IExtensionHostInitData, MessageType, UIKind, createMessageOfType, isMessageOfType } from '../common/extensionHostProtocol.js';
 import { LocalWebWorkerRunningLocation } from '../common/extensionRunningLocation.js';
-import { ExtensionHostExtensions, ExtensionHostStartup, IExtensionHost, resolveEnabledApiProposalsFallbackExperiment } from '../common/extensions.js';
+import { ExtensionHostExtensions, ExtensionHostStartup, getExtensionApiVersion, IExtensionHost, resolveEnabledApiProposalsFallbackExperiment } from '../common/extensions.js';
 
 export interface IWebWorkerExtensionHostInitData {
 	readonly extensions: ExtensionHostExtensions;
@@ -305,7 +305,7 @@ export class WebWorkerExtensionHost extends Disposable implements IExtensionHost
 		const enabledApiProposalsFallback = await resolveEnabledApiProposalsFallbackExperiment(this._workbenchAssignmentService, this._productService.quality);
 		return {
 			commit: this._productService.commit,
-			version: this._productService.version,
+			version: getExtensionApiVersion(this._productService),
 			quality: this._productService.quality,
 			date: this._productService.date,
 			parentPid: 0,

@@ -8,7 +8,7 @@ import { URI } from '../../../../../base/common/uri.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import { ExtensionIdentifier, IExtensionDescription, TargetPlatform } from '../../../../../platform/extensions/common/extensions.js';
 import { ApiProposalName } from '../../../../../platform/extensions/common/extensionsApiProposals.js';
-import { enabledApiProposalsFallbackNone, isProposedApiEnabled, setEnabledApiProposalsFallbackExperiment } from '../../common/extensions.js';
+import { enabledApiProposalsFallbackNone, getExtensionApiVersion, isProposedApiEnabled, setEnabledApiProposalsFallbackExperiment } from '../../common/extensions.js';
 
 suite('isProposedApiEnabled (extensionEnabledApiProposalsFallback experiment)', () => {
 
@@ -98,5 +98,17 @@ suite('isProposedApiEnabled (extensionEnabledApiProposalsFallback experiment)', 
 		assert.strictEqual(isProposedApiEnabled(missing, 'someProposal' as ApiProposalName), true);
 		disposable.dispose();
 		assert.strictEqual(isProposedApiEnabled(missing, 'someProposal' as ApiProposalName), false);
+	});
+});
+
+suite('getExtensionApiVersion', () => {
+
+	ensureNoDisposablesAreLeakedInTestSuite();
+
+	test('prefers the VS Code API version over the product release version', () => {
+		assert.deepStrictEqual([
+			getExtensionApiVersion({ version: '1.0.29', vscodeVersion: '1.138.0' }),
+			getExtensionApiVersion({ version: '1.138.0' }),
+		], ['1.138.0', '1.138.0']);
 	});
 });
