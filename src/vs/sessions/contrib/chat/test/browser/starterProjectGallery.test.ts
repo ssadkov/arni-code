@@ -24,7 +24,7 @@ suite('StarterProjectGallery', () => {
 	test('project ideas get a folder with rules, task ideas open a chat, nothing is sent unasked', async () => {
 		const hoverTips: string[] = [];
 		const existingFolders = new Set<string>();
-		const startedProjects: { readonly folder: string; readonly prompt: string; readonly professionId: string; readonly submit: boolean }[] = [];
+		const startedProjects: { readonly folder: string; readonly prompt: string; readonly professionId: string | undefined; readonly submit: boolean }[] = [];
 		const startedTasks: { readonly prompt: string; readonly professionId: string }[] = [];
 		const writtenFiles = new Map<string, string>();
 		let existingFolderRequests = 0;
@@ -84,7 +84,6 @@ suite('StarterProjectGallery', () => {
 		await timeout(0);
 		visibleCards[0].click();
 		await timeout(0);
-		gallery.element.querySelector<HTMLTextAreaElement>('.starter-project-idea-input')!.value = 'сайт для кофейни';
 		gallery.element.querySelector<HTMLButtonElement>('.starter-project-create')!.click();
 		await timeout(0);
 		gallery.element.querySelector<HTMLButtonElement>('.starter-project-existing')!.click();
@@ -117,7 +116,7 @@ suite('StarterProjectGallery', () => {
 			started: [
 				{ folder: '/home/test/Arni Projects/landing-page', professionId: 'programmer', submit: false, prompt: 'Сделай лендинг для ' },
 				{ folder: '/home/test/Arni Projects/landing-page-2', professionId: 'programmer', submit: false, prompt: 'Сделай лендинг для ' },
-				{ folder: '/home/test/Arni Projects/my-project', professionId: 'programmer', submit: true, prompt: 'сайт для кофейни' },
+				{ folder: '/home/test/Arni Projects/my-project', professionId: undefined, submit: false, prompt: '' },
 			],
 			tasks: [{ prompt: 'Сравни источники по теме: ', professionId: 'researcher' }],
 			rulesFiles: [

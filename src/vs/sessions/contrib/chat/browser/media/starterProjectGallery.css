@@ -69,32 +69,6 @@
 	border-color: var(--vscode-focusBorder);
 }
 
-.starter-project-idea-input {
-	box-sizing: border-box;
-	width: 100%;
-	min-height: 64px;
-	padding: 0;
-	border: 0;
-	outline: none;
-	resize: vertical;
-	background: transparent;
-	color: var(--vscode-input-foreground);
-	font: inherit;
-}
-
-/* The frame is drawn by .starter-project-idea; the workbench's own textarea
- * border and focus outline would draw a second one inside it. */
-.monaco-workbench .starter-project-idea .starter-project-idea-input,
-.monaco-workbench .starter-project-idea .starter-project-idea-input:focus {
-	border: 0;
-	outline: none;
-	box-shadow: none;
-}
-
-.starter-project-idea-input::placeholder {
-	color: var(--vscode-input-placeholderForeground);
-}
-
 .starter-project-create {
 	align-self: flex-end;
 	padding: 7px 16px;
