@@ -520,7 +520,7 @@ const AUTOMATIONS_ISOLATION_GROUP_ACTION_ID = 'workbench.action.chat.renderAutom
 export function getAutomationTargetHint(target: Pick<IFormState, 'isQuickChat' | 'folderUri' | 'providerId' | 'sessionTypeId'>, sessionTypes: readonly IProviderSessionType[]): string | undefined {
 	if (!target.isQuickChat && !target.folderUri) {
 		// allow-any-unicode-next-line
-		return localize('automation.form.targetHint.choose', "Выберите рабочую область или «Без папки», чтобы увидеть, какие агенты могут запускать эту автоматизацию.");
+		return localize('automation.form.targetHint.choose', "Выберите рабочую область или «Без папки», чтобы увидеть, какие агенты могут запускать эту задачу.");
 	}
 	if (sessionTypes.length === 0) {
 		// allow-any-unicode-next-line
@@ -985,7 +985,7 @@ registerAction2(class OpenAutomationsHarnessChipAction extends Action2 {
 		super({
 			id: AUTOMATIONS_HARNESS_CHIP_ACTION_ID,
 			// allow-any-unicode-next-line
-			title: localize2('automation.form.harnessChip.action', "Чип агента автоматизации"),
+			title: localize2('automation.form.harnessChip.action', "Чип агента задачи"),
 			f1: false,
 			precondition: ChatContextKeys.enabled,
 			menu: [{
@@ -1005,7 +1005,7 @@ registerAction2(class OpenAutomationsWorkspacePickerAction extends Action2 {
 		super({
 			id: AUTOMATIONS_WORKSPACE_PICKER_ACTION_ID,
 			// allow-any-unicode-next-line
-			title: localize2('automation.form.workspacePicker.action', "Выбор рабочей области автоматизации"),
+			title: localize2('automation.form.workspacePicker.action', "Выбор рабочей области задачи"),
 			f1: false,
 			precondition: ChatContextKeys.enabled,
 			menu: [{
@@ -1025,7 +1025,7 @@ registerAction2(class OpenAutomationsIsolationGroupAction extends Action2 {
 		super({
 			id: AUTOMATIONS_ISOLATION_GROUP_ACTION_ID,
 			// allow-any-unicode-next-line
-			title: localize2('automation.form.isolationGroup.action', "Группа изоляции автоматизации"),
+			title: localize2('automation.form.isolationGroup.action', "Группа изоляции задачи"),
 			f1: false,
 			precondition: ChatContextKeys.enabled,
 			menu: [{
@@ -1752,7 +1752,7 @@ export function renderForm(
 
 	const enabledRow = DOM.append(formContent, $('.automation-form-row.automation-form-checkbox-row'));
 	// allow-any-unicode-next-line
-	const enabledLabelText = localize('automation.form.enabled', "Включено (планировщик запускает эту автоматизацию по расписанию)");
+	const enabledLabelText = localize('automation.form.enabled', "Включено (планировщик запускает эту задачу по расписанию)");
 	const enabledCheckbox = disposables.add(new Checkbox(enabledLabelText, state.enabled, defaultCheckboxStyles));
 	DOM.append(enabledRow, enabledCheckbox.domNode);
 	const enabledLabel = DOM.append(enabledRow, $('span.automation-form-checkbox-label', undefined, enabledLabelText));
@@ -1790,7 +1790,7 @@ export function renderForm(
 			if (saving) {
 				DOM.show(saveStatus);
 				// allow-any-unicode-next-line
-				saveStatus.textContent = localize('automation.form.saving', "Сохранение автоматизации…");
+				saveStatus.textContent = localize('automation.form.saving', "Сохранение задачи…");
 			} else {
 				DOM.hide(saveStatus);
 				saveStatus.textContent = '';
@@ -1960,9 +1960,9 @@ export class AutomationsWorkspacePicker extends WorkspacePicker {
 
 		trigger.setAttribute('aria-label', workspace || noWorkspace
 			// allow-any-unicode-next-line
-			? localize('automation.form.workspacePicker.selectedAriaLabel', "Цель автоматизации, {0}", label)
+			? localize('automation.form.workspacePicker.selectedAriaLabel', "Цель задачи, {0}", label)
 			// allow-any-unicode-next-line
-			: localize('automation.form.workspacePicker.pickAriaLabel', "Выберите рабочую область для этой автоматизации"));
+			: localize('automation.form.workspacePicker.pickAriaLabel', "Выберите рабочую область для этой задачи"));
 
 		const renderedIcon = DOM.append(trigger, renderIcon(icon));
 		renderedIcon.setAttribute('aria-hidden', 'true');

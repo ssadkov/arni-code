@@ -13,6 +13,7 @@ import { NativeParsedArgs } from '../../environment/common/argv.js';
 import { isLaunchedFromCli } from '../../environment/node/argvHelper.js';
 import { createDecorator } from '../../instantiation/common/instantiation.js';
 import { ILogService } from '../../log/common/log.js';
+import { FocusMode } from '../../native/common/native.js';
 import { IURLService } from '../../url/common/url.js';
 import { ICodeWindow } from '../../window/electron-main/window.js';
 import { IWindowSettings } from '../../window/common/window.js';
@@ -148,6 +149,14 @@ export class LaunchMainService implements ILaunchMainService {
 			usedWindows = await this.windowsMainService.openAgentsWindow(baseConfig);
 		}
 
+		// Start without file/folder arguments from a shortcut: the Agents window
+		// is the product home. Arni stays in the tray after its window closes,
+		// so this is how a user reopens it; an empty editor window here looks
+		// like a different app.
+		else if (!args._.length && !args['folder-uri'] && !args['file-uri'] && !args['new-window'] && !args['reuse-window'] && !baseConfig.forceProfile && !baseConfig.forceTempProfile) {
+			usedWindows = await this.showAgentsWindow(baseConfig);
+		}
+
 		// Start without file/folder arguments
 		else if (!args._.length && !args['folder-uri'] && !args['file-uri']) {
 			let openNewWindow = false;
@@ -228,6 +237,25 @@ export class LaunchMainService implements ILaunchMainService {
 				whenDeleted(waitMarkerFileURI.fsPath)
 			]).then(() => undefined, () => undefined);
 		}
+	}
+
+	/**
+	 * Brings back the running Agents window, also when it was hidden to the
+	 * tray, or opens one if there is none.
+	 */
+	private async showAgentsWindow(baseConfig: IOpenConfiguration): Promise<ICodeWindow[]> {
+		const agentsWindow = this.windowsMainService.getWindows().find(window => window.config?.isSessionsWindow);
+		if (!agentsWindow) {
+			return this.windowsMainService.openAgentsWindow(baseConfig);
+		}
+
+		const win = agentsWindow.win;
+		if (win && !win.isDestroyed() && !win.isVisible()) {
+			win.show();
+		}
+		agentsWindow.focus({ mode: FocusMode.Force });
+
+		return [agentsWindow];
 	}
 
 	async getMainProcessId(): Promise<number> {
