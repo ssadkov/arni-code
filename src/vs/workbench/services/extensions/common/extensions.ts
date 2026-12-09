@@ -15,6 +15,7 @@ import { ImplicitActivationEvents } from '../../../../platform/extensionManageme
 import { ExtensionIdentifier, ExtensionIdentifierMap, ExtensionIdentifierSet, ExtensionType, IExtension, IExtensionContributions, IExtensionDescription, TargetPlatform } from '../../../../platform/extensions/common/extensions.js';
 import { ApiProposalName } from '../../../../platform/extensions/common/extensionsApiProposals.js';
 import { createDecorator } from '../../../../platform/instantiation/common/instantiation.js';
+import { IProductConfiguration } from '../../../../base/common/product.js';
 import { IV8Profile } from '../../../../platform/profiling/common/profiling.js';
 import { ExtensionHostKind } from './extensionHostKind.js';
 import { IExtensionDescriptionDelta, IExtensionDescriptionSnapshot } from './extensionHostProtocol.js';
@@ -750,4 +751,13 @@ export class NullExtensionService implements IExtensionService {
 	async setRemoteEnvironment(_env: { [key: string]: string | null }): Promise<void> { }
 	canAddExtension(): boolean { return false; }
 	canRemoveExtension(): boolean { return false; }
+}
+
+/**
+ * The version reported to extensions as `vscode.version`. Prefers the VS Code API
+ * version the build is based on over the product's own release number, which
+ * extensions (and `vscode-languageclient`) cannot compare against `^1.x` ranges.
+ */
+export function getExtensionApiVersion(product: Pick<IProductConfiguration, 'version' | 'vscodeVersion'>): string {
+	return product.vscodeVersion ?? product.version;
 }

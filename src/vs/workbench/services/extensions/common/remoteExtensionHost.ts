@@ -28,7 +28,7 @@ import { IDefaultLogLevelsService } from '../../log/common/defaultLogLevels.js';
 import { parseExtensionDevOptions } from './extensionDevOptions.js';
 import { IExtensionHostInitData, MessageType, UIKind, createMessageOfType, isMessageOfType } from './extensionHostProtocol.js';
 import { RemoteRunningLocation } from './extensionRunningLocation.js';
-import { ExtensionHostExtensions, ExtensionHostStartup, IExtensionHost, resolveEnabledApiProposalsFallbackExperiment } from './extensions.js';
+import { ExtensionHostExtensions, ExtensionHostStartup, getExtensionApiVersion, IExtensionHost, resolveEnabledApiProposalsFallbackExperiment } from './extensions.js';
 
 export interface IRemoteExtensionHostInitData {
 	readonly connectionData: IRemoteConnectionData | null;
@@ -212,7 +212,7 @@ export class RemoteExtensionHost extends Disposable implements IExtensionHost {
 		const enabledApiProposalsFallback = await resolveEnabledApiProposalsFallbackExperiment(this._workbenchAssignmentService, this._productService.quality);
 		return {
 			commit: this._productService.commit,
-			version: this._productService.version,
+			version: getExtensionApiVersion(this._productService),
 			quality: this._productService.quality,
 			date: this._productService.date,
 			parentPid: remoteInitData.pid,

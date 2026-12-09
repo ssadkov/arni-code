@@ -98,6 +98,13 @@ export interface IDictationRuntimeProductConfig {
 
 export interface IProductConfiguration {
 	readonly version: string;
+	/**
+	 * The VS Code API version this build is based on. Reported to extensions as
+	 * `vscode.version`. Needed when {@link version} is the product's own release
+	 * number (for example `1.0.29`), which fails the `^1.x` checks that
+	 * extensions and `vscode-languageclient` make against `vscode.version`.
+	 */
+	readonly vscodeVersion?: string;
 	readonly date?: string;
 	readonly quality?: string;
 	readonly commit?: string;
