@@ -98,6 +98,12 @@ export interface IDictationRuntimeProductConfig {
 
 export interface IProductConfiguration {
 	readonly version: string;
+	/**
+	 * Version of the VS Code engine this build is based on. Arni Code builds set
+	 * `version` to their own release number (1.0.x), which extensions must not
+	 * see as `vscode.version`. Absent when `version` already is the engine version.
+	 */
+	readonly vscodeVersion?: string;
 	readonly date?: string;
 	readonly quality?: string;
 	readonly commit?: string;
