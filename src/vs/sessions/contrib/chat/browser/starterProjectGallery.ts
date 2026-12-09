@@ -51,7 +51,7 @@ function getWebPageRules(): string {
 
 /** Rules of a project started without a ready idea: no stack is assumed. */
 function getGeneralProjectRules(): string {
-	return localize('starterProjects.rules.general', "- Это пустой проект: сначала уточни у пользователя, что он хочет получить.\n- Сохраняй все файлы в этой папке.\n- Перед удалением или перезаписью файлов спрашивай пользователя.\n- В конце простыми словами объясни, что сделано и где лежит результат.");
+	return localize('starterProjects.rules.general', "- Если задача не описана, сначала уточни у пользователя, что он хочет получить.\n- Сохраняй все файлы в этой папке.\n- Перед удалением или перезаписью файлов спрашивай пользователя.\n- В конце простыми словами объясни, что сделано и где лежит результат.");
 }
 
 function getProjectRulesFile(title: string, rules: string): string {
@@ -229,6 +229,7 @@ const JOIN_PRO_WAITLIST_COMMAND = 'arni.joinProWaitlist';
 export class StarterProjectGallery extends Disposable {
 	readonly element: HTMLElement;
 	readonly modelPickerButton: HTMLButtonElement;
+	private readonly _ideaInput: HTMLTextAreaElement;
 	private readonly _createButton: HTMLButtonElement;
 	private readonly _cards: HTMLElement;
 	private readonly _moreButton: HTMLButtonElement;
@@ -276,17 +277,28 @@ export class StarterProjectGallery extends Disposable {
 			}
 		}));
 		dom.append(this.element, dom.$('h2.starter-project-gallery-title')).textContent = localize('starterProjects.heading', "Идеи для начала");
-		dom.append(this.element, dom.$('p.starter-project-gallery-description')).textContent = localize('starterProjects.intro', "Создайте новый проект или выберите идею — задача появится в поле ввода, допишите её и отправьте. Для проектов Arni создаст папку с правилами.");
+		dom.append(this.element, dom.$('p.starter-project-gallery-description')).textContent = localize('starterProjects.intro', "Опишите задачу и создайте проект или выберите готовую идею — её задача появится в поле ввода чата. Для проектов Arni создаст папку с правилами.");
 
-		const actions = dom.append(this.element, dom.$('.starter-project-actions'));
-		this._createButton = dom.append(actions, dom.$('button.starter-project-create')) as HTMLButtonElement;
-		this._createButton.type = 'button';
-		this._createButton.textContent = localize('starterProjects.create', "Создать новый проект");
-		this._register(dom.addDisposableListener(this._createButton, dom.EventType.CLICK, () => void this._createNewProject()));
+		const ideaRow = dom.append(this.element, dom.$('.starter-project-idea'));
+		this._ideaInput = dom.append(ideaRow, dom.$('textarea.starter-project-idea-input')) as HTMLTextAreaElement;
+		this._ideaInput.rows = 3;
+		this._ideaInput.placeholder = localize('starterProjects.ideaPlaceholder', "Что хотите сделать? Можно оставить пустым и написать в чате");
+		this._ideaInput.setAttribute('aria-label', localize('starterProjects.ideaLabel', "Задача для нового проекта"));
+		const actions = dom.append(ideaRow, dom.$('.starter-project-actions'));
 		this.modelPickerButton = dom.append(actions, dom.$('button.starter-project-link.starter-project-model')) as HTMLButtonElement;
 		this.modelPickerButton.type = 'button';
 		this.modelPickerButton.setAttribute('aria-haspopup', 'dialog');
 		this.modelPickerButton.textContent = localize('starterProjects.chooseModel', "Выбрать модель");
+		this._createButton = dom.append(actions, dom.$('button.starter-project-create')) as HTMLButtonElement;
+		this._createButton.type = 'button';
+		this._createButton.textContent = localize('starterProjects.create', "Создать новый проект");
+		this._register(dom.addDisposableListener(this._createButton, dom.EventType.CLICK, () => void this._createNewProject()));
+		this._register(dom.addDisposableListener(this._ideaInput, dom.EventType.KEY_DOWN, event => {
+			if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+				dom.EventHelper.stop(event, true);
+				void this._createNewProject();
+			}
+		}));
 
 		dom.append(this.element, dom.$('p.starter-project-cards-heading')).textContent = localize('starterProjects.readyIdeas', "Или начните с готовой идеи:");
 		this._cards = dom.append(this.element, dom.$('.starter-project-cards'));
@@ -364,7 +376,7 @@ export class StarterProjectGallery extends Disposable {
 	}
 
 	focus(): void {
-		this._createButton.focus();
+		this._ideaInput.focus();
 	}
 
 	private async _changeLocation(): Promise<void> {
@@ -390,10 +402,14 @@ export class StarterProjectGallery extends Disposable {
 		}
 	}
 
-	/** A plain project: a folder with the rules file and a chat with the general agent; nothing is sent. */
+	/**
+	 * A plain project: a folder with the rules file and a chat with the general agent.
+	 * A task the user typed is sent right away, since they wrote it and pressed Create.
+	 */
 	private async _createNewProject(): Promise<void> {
+		const task = this._ideaInput.value.trim();
 		const title = localize('starterProjects.custom.title', "Мой проект");
-		await this._createProject(CUSTOM_PROJECT_FOLDER_NAME, getProjectRulesFile(title, getGeneralProjectRules()), '', undefined, false);
+		await this._createProject(CUSTOM_PROJECT_FOLDER_NAME, getProjectRulesFile(title, getGeneralProjectRules()), task, undefined, task.length > 0);
 	}
 
 	private async _startIdea(idea: IStarterIdea): Promise<void> {
@@ -437,6 +453,7 @@ export class StarterProjectGallery extends Disposable {
 			this._status.textContent = localize('starterProjects.starting', "Папка {0} создана. Открываем чат…", folderUri.fsPath);
 			await this._startProject(folderUri, prompt, professionId, submit);
 			this._pendingFolder = undefined;
+			this._ideaInput.value = '';
 			this._status.textContent = '';
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
