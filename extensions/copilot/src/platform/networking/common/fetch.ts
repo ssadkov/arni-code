@@ -178,6 +178,11 @@ export interface IResponseDelta {
 	retryReason?: FilterReason | 'network_error' | 'server_error';
 	/** Marker for the current response, which should be presented in `IMakeChatRequestOptions` on the next call */
 	statefulMarker?: string;
+	/**
+	 * The output limit cut off a tool call. The arguments must not be executed;
+	 * the agent host asks the model to continue in smaller calls.
+	 */
+	outputTruncated?: boolean;
 	/** Context management information from Anthropic Messages API */
 	contextManagement?: ContextManagementResponse | OpenAIContextManagementResponse;
 }

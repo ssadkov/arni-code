@@ -6,7 +6,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BYOKModelCapabilities } from '../../common/byokProvider';
 import { Event } from '../../../../util/vs/base/common/event';
-import { DEFAULT_OPENROUTER_MODEL_ID, isOpenRouterBaseUrl, OpenRouterLMProvider, preferredDefaultModelId, rankOpenRouterModelId, resolveArniApiBaseUrl, routedModelLabel, resolveArniBackendOrigin } from '../openRouterProvider';
+import { agentPromptTokenBudget, DEFAULT_OPENROUTER_MODEL_ID, isDevelopmentModel, isOpenRouterBaseUrl, OpenRouterLMProvider, preferredDefaultModelId, rankOpenRouterModelId, resolveArniApiBaseUrl, routedModelLabel, resolveArniBackendOrigin } from '../openRouterProvider';
 
 /**
  * Tests for issue #324671:
@@ -79,11 +79,27 @@ describe('OpenRouterLMProvider context window (issue #324671)', () => {
 			label(),
 			label({ input_modalities: ['text'] }, { arni_provider: 'openrouter', arni_free: true, pricing: { prompt: '0', completion: '0' } }),
 		]).toEqual([
-			'AWS Bedrock · MiniMax · $0.30 / $1.20 за 1М вх./вых. · Платная · Без изображений',
-			'AWS Bedrock · MiniMax · $0.30 / $1.20 за 1М вх./вых. · Платная · Изображения',
-			'AWS Bedrock · MiniMax · $0.30 / $1.20 за 1М вх./вых. · Платная',
+			'AWS Bedrock · MiniMax · $0.30 / $1.20 за 1М вх./вых. · Для разработки · Платная · Без изображений',
+			'AWS Bedrock · MiniMax · $0.30 / $1.20 за 1М вх./вых. · Для разработки · Платная · Изображения',
+			'AWS Bedrock · MiniMax · $0.30 / $1.20 за 1М вх./вых. · Для разработки · Платная',
 			'OpenRouter · MiniMax · Бесплатно · 0,00 ₽ · Без изображений',
 		]);
+	});
+	it('marks paid coding models for development and leaves free or tool-less models unmarked', () => {
+		const provider = createProvider();
+		const base = { name: 'Model', context_length: 131072, top_provider: { context_length: 131072 }, supported_parameters: ['tools'], arni_provider: 'openrouter' as const, pricing: { prompt: '0.0000001', completion: '0.0000002' } };
+		const marked = (id: string, extra: object = {}) => provider.resolveCapabilities({ ...base, id, ...extra })?.name.includes('Для разработки');
+		expect(marked('deepseek/deepseek-v4.1-flash')).toBe(true);
+		expect(marked('anthropic/claude-sonnet-5.5')).toBe(true);
+		expect(marked('z-ai/glm-5.3')).toBe(true);
+		expect(marked('openai/gpt-6.1-terra')).toBe(true);
+		expect(marked('qwen/qwen3-coder-plus')).toBe(true);
+		expect(marked('deepseek/deepseek-v4.1-flash:free', { arni_free: true, pricing: { prompt: '0', completion: '0' } })).toBe(false);
+		expect(marked('qwen.qwen3-vl-235b-a22b')).toBe(false);
+		expect(marked('deepseek/deepseek-v4.1-flash', { supported_parameters: [] })).toBe(false);
+		expect(marked('vendor/custom-coder', { arni_development: true })).toBe(true);
+		expect(marked('deepseek/deepseek-v4.1-flash', { arni_development: false })).toBe(false);
+		expect(isDevelopmentModel({ id: 'deepseek/deepseek-v4.1-flash', toolCalling: true, free: false })).toBe(true);
 	});
 	it('warns in the picker that a red free model is answered by another one', () => {
 		const label = (arni_traffic: string) => createProvider().resolveCapabilities({ id: 'test/busy:free', name: 'Busy', arni_provider: 'openrouter', arni_free: true, arni_traffic,
@@ -120,7 +136,7 @@ describe('OpenRouterLMProvider context window (issue #324671)', () => {
 			architecture: { input_modalities: ['text', 'image'] }, context_length: 262144,
 			top_provider: { context_length: 262144, max_completion_tokens: 4096 }, pricing: { prompt: '0.00000053', completion: '0.00000266' } });
 		expect({ name: caps?.name, input: caps?.maxInputTokens, output: caps?.maxOutputTokens, vision: caps?.vision, tools: caps?.toolCalling })
-			.toEqual({ name: 'Qwen3 VL · $0.53 / $2.66 за 1М вх./вых.', input: 258048, output: 4096, vision: true, tools: true });
+			.toEqual({ name: 'Qwen3 VL · $0.53 / $2.66 за 1М вх./вых.', input: agentPromptTokenBudget(262144, 4096), output: 4096, vision: true, tools: true });
 	});
 	it('derives maxInputTokens from the model-level context_length, not top_provider', () => {
 		const provider = createProvider();
@@ -136,8 +152,9 @@ describe('OpenRouterLMProvider context window (issue #324671)', () => {
 			top_provider: { context_length: 32000 }, // highest-ranked provider (32K)
 		});
 
-		// Uses the real 1M window minus the default 16K output reserve.
-		expect(caps?.maxInputTokens).toBe(1048576 - 16000);
+		// The real 1M window is kept for the output reserve, but the prompt budget
+		// compacts at half of it so Russian text and tools stay under the byte cap.
+		expect(caps?.maxInputTokens).toBe(agentPromptTokenBudget(1048576, 16000));
 		expect(caps?.maxOutputTokens).toBe(16000);
 	});
 
@@ -153,7 +170,7 @@ describe('OpenRouterLMProvider context window (issue #324671)', () => {
 		});
 
 		expect(caps?.maxOutputTokens).toBe(64000);
-		expect(caps?.maxInputTokens).toBe(200000 - 64000);
+		expect(caps?.maxInputTokens).toBe(agentPromptTokenBudget(200000, 64000));
 	});
 
 	it('falls back to top_provider.context_length when the model omits context_length', () => {
@@ -166,7 +183,15 @@ describe('OpenRouterLMProvider context window (issue #324671)', () => {
 			top_provider: { context_length: 128000 },
 		});
 
-		expect(caps?.maxInputTokens).toBe(128000 - 16000);
+		expect(caps?.maxInputTokens).toBe(agentPromptTokenBudget(128000, 16000));
+	});
+
+	it('compacts a large window before the backend byte limit and leaves a small window alone', () => {
+		const large = agentPromptTokenBudget(200_000, 64_000);
+		expect(large).toBe(100_000);
+		expect(large * 8).toBeLessThanOrEqual(Math.max(200_000, 200_000 * 4));
+		expect(large).toBeLessThan(200_000 - 64_000);
+		expect(agentPromptTokenBudget(8_000, 4_000)).toBe(4_000);
 	});
 
 	it('clamps the output reserve so a small-context model keeps a positive prompt budget', () => {

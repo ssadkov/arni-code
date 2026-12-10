@@ -440,7 +440,7 @@ export class SSEProcessor {
 
 					let finishOffset: number | undefined;
 
-					const emitSolution = async (delta?: { vulnAnnotations?: ICodeVulnerabilityAnnotation[]; ipCodeCitations?: IIPCodeCitation[]; references?: ICopilotReference[]; toolCalls?: ICopilotToolCall[]; toolCallStreamUpdates?: ICopilotToolCallStreamUpdate[]; functionCalls?: ICopilotFunctionCall[]; errors?: ICopilotError[]; beginToolCalls?: ICopilotBeginToolCall[]; thinking?: ThinkingDelta }) => {
+					const emitSolution = async (delta?: { vulnAnnotations?: ICodeVulnerabilityAnnotation[]; ipCodeCitations?: IIPCodeCitation[]; references?: ICopilotReference[]; toolCalls?: ICopilotToolCall[]; toolCallStreamUpdates?: ICopilotToolCallStreamUpdate[]; functionCalls?: ICopilotFunctionCall[]; errors?: ICopilotError[]; beginToolCalls?: ICopilotBeginToolCall[]; thinking?: ThinkingDelta; outputTruncated?: boolean }) => {
 						if (delta?.vulnAnnotations && (!Array.isArray(delta.vulnAnnotations) || !delta.vulnAnnotations.every(a => isCopilotAnnotation(a)))) {
 							delta.vulnAnnotations = undefined;
 						}
@@ -458,6 +458,7 @@ export class SSEProcessor {
 							copilotReferences: delta?.references,
 							copilotToolCalls: delta?.toolCalls,
 							copilotToolCallStreamUpdates: delta?.toolCallStreamUpdates,
+							outputTruncated: delta?.outputTruncated,
 							_deprecatedCopilotFunctionCalls: delta?.functionCalls,
 							beginToolCalls: delta?.beginToolCalls,
 							copilotErrors: delta?.errors,
@@ -564,6 +565,17 @@ export class SSEProcessor {
 						// Call finishedCb to determine if the solution is now complete.
 						if (await emitSolution()) {
 							continue;
+						}
+					}
+
+					if (choice.finish_reason === FinishedCompletionReason.Length && this.toolCalls.hasToolCalls()) {
+						// A cut call is not a finished one: emit the marker only, never the partial arguments.
+						try {
+							if (await emitSolution({ outputTruncated: true })) {
+								continue;
+							}
+						} catch (error) {
+							this.logService.error(error);
 						}
 					}
 

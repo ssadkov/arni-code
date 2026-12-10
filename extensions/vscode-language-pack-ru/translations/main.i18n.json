@@ -5825,7 +5825,7 @@
 			"showMoreWorkspacesCompact": "Еще {0} рабочих областей",
 			"unknown": "Неизвестно",
 			"working": "Идет обработка...",
-			"automations": "Автоматизации",
+			"automations": "Запланировано",
 			"automationsNewBadge": "Новое",
 			"quickChatBadge": "Без папки"
 		},
@@ -26098,7 +26098,7 @@
 			"workspaceOpenedMessage": "Не удается сохранить рабочую область '{0}'"
 		},
 		"vs/sessions/contrib/sessions/browser/views/automationsView": {
-			"automationsTitle": "Автоматизации",
+			"automationsTitle": "Запланировано",
 			"quickChat": "Без папки"
 		},
 		"vs/workbench/contrib/chat/browser/widget/input/modelPicker/modelPickerActionItem": {

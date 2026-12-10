@@ -7,9 +7,9 @@ import assert from 'assert';
 import { Emitter, Event } from '../../../../base/common/event.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../base/test/common/utils.js';
 import { NullLogService } from '../../../log/common/log.js';
-import type { IByokLmBridgeConnection, IByokLmChatRequest, IByokLmChatResult, IByokLmModelInfo } from '../../common/agentHostByokLm.js';
+import type { IByokLmBridgeConnection, IByokLmChatRequest, IByokLmChatResult, IByokLmModelInfo, IByokLmStreamEvent } from '../../common/agentHostByokLm.js';
 import { ByokLmBridgeRegistry } from '../../node/byokLmBridgeRegistry.js';
-import { ByokLmProxyService, type IByokLmProxyHandle } from '../../node/copilot/byokLmProxyService.js';
+import { ByokLmProxyService, explainTruncatedToolCall, missedToolCallContinuation, truncatedToolCallContinuation, MISSED_TOOL_CALL_CONTINUATION, TRUNCATED_TOOL_CALL_CONTINUATION, type IByokLmProxyHandle } from '../../node/copilot/byokLmProxyService.js';
 
 /**
  * Exercises the inference path end-to-end without the Copilot SDK runtime:
@@ -29,19 +29,20 @@ suite('ByokLmProxyService', () => {
 	 * A serving bridge connection: it pushes its model snapshot (default empty)
 	 * synchronously when the registry subscribes, so it is a valid routing target.
 	 */
-	function servingConnection(chat: IByokLmBridgeConnection['chat'], models: IByokLmModelInfo[] = []): IByokLmBridgeConnection {
+	function servingConnection(chat: IByokLmBridgeConnection['chat'], models: IByokLmModelInfo[] = [], onDidStream?: Event<IByokLmStreamEvent>): IByokLmBridgeConnection {
 		const emitter = store.add(new Emitter<IByokLmModelInfo[]>({
 			onDidAddFirstListener: () => emitter.fire(models),
 		}));
-		return { chat, onDidChangeModels: emitter.event };
+		return { chat, onDidChangeModels: emitter.event, ...(onDidStream ? { onDidStream } : {}) };
 	}
 
 	async function withProxy(
 		chat: (request: IByokLmChatRequest) => Promise<IByokLmChatResult>,
 		run: (handle: IByokLmProxyHandle) => Promise<void>,
+		onDidStream?: Event<IByokLmStreamEvent>,
 	): Promise<void> {
 		const registry = new ByokLmBridgeRegistry();
-		const registration = registry.register('client-1', servingConnection(chat));
+		const registration = registry.register('client-1', servingConnection(chat, [], onDidStream));
 		const service = new ByokLmProxyService(new NullLogService(), registry);
 		const handle = await service.start();
 		try {
@@ -60,6 +61,148 @@ suite('ByokLmProxyService', () => {
 	function authHeaders(handle: IByokLmProxyHandle): Record<string, string> {
 		return { 'Content-Type': 'application/json', 'Authorization': `Bearer ${handle.nonce}.${sessionId}` };
 	}
+
+	test('asks once for smaller calls and does not execute the cut one', async () => {
+		const seen: IByokLmChatRequest[] = [];
+		await withProxy(
+			async request => {
+				seen.push(request);
+				if (seen.length === 1) {
+					return {
+						truncatedToolCall: true,
+						output: [
+							{ type: 'reasoning', id: 'rs', summary: ['planning'], encryptedContent: 'secret' },
+							{ type: 'message', content: [{ type: 'text', text: 'writing' }] },
+							{ type: 'function_call', callId: 'cut', name: 'create_file', argumentsJson: '{"path":' },
+						],
+					};
+				}
+				return { output: [{ type: 'function_call', callId: 'ok', name: 'create_file', argumentsJson: '{"path":"a.txt","content":"hi"}' }] };
+			},
+			async handle => {
+				const response = await fetch(responsesUrl(handle, 'openrouter'), {
+					method: 'POST',
+					headers: authHeaders(handle),
+					body: JSON.stringify({
+						model: 'deepseek',
+						previous_response_id: 'resp_old',
+						tools: [{ type: 'function', name: 'create_file', parameters: { type: 'object' } }],
+						input: [{ type: 'message', role: 'user', content: [{ type: 'input_text', text: 'create a file' }] }],
+					}),
+				});
+				assert.strictEqual(response.status, 200);
+				const body = await response.json() as { output: Array<{ type: string; call_id?: string; name?: string }> };
+				assert.deepStrictEqual(body.output.map(item => item.call_id), ['ok']);
+				assert.strictEqual(body.output.some(item => item.call_id === 'cut'), false);
+			},
+		);
+		assert.strictEqual(seen.length, 2);
+		assert.strictEqual(seen[1].previousResponseId, undefined);
+		assert.strictEqual(seen[1].input.some(item => item.type === 'reasoning'), true);
+		assert.strictEqual(seen[1].input.some(item => item.type === 'function_call'), false);
+		const last = seen[1].input.at(-1);
+		assert.ok(last?.type === 'message');
+		const text = last.type === 'message' && last.content[0].type === 'text' ? last.content[0].text : undefined;
+		assert.strictEqual(text, TRUNCATED_TOOL_CALL_CONTINUATION);
+	});
+
+	test('says the action was not performed when the retry is cut off too', async () => {
+		let calls = 0;
+		await withProxy(
+			async () => {
+				calls++;
+				return {
+					truncatedToolCall: true,
+					output: [{ type: 'function_call', callId: 'cut', name: 'create_file', argumentsJson: '{' }],
+				};
+			},
+			async handle => {
+				const response = await fetch(responsesUrl(handle, 'openrouter'), {
+					method: 'POST',
+					headers: authHeaders(handle),
+					body: JSON.stringify({
+						model: 'deepseek',
+						tools: [{ type: 'function', name: 'create_file' }],
+						input: [{ type: 'message', role: 'user', content: 'create a file' }],
+					}),
+				});
+				const body = await response.json() as { output: Array<{ type: string; content?: Array<{ text: string }> }> };
+				assert.strictEqual(calls, 2);
+				assert.strictEqual(body.output.some(item => item.type === 'function_call'), false);
+				assert.strictEqual(body.output.some(item => item.content?.some(part => part.text.includes('не выполнено'))), true);
+			},
+		);
+	});
+
+	test('asks once to call the file tool when the model prints the file instead', async () => {
+		const seen: IByokLmChatRequest[] = [];
+		const dumped = '<!DOCTYPE html><html><body>' + 'x'.repeat(220) + '</body></html>';
+		await withProxy(
+			async request => {
+				seen.push(request);
+				if (seen.length === 1) {
+					return { output: [{ type: 'message', content: [{ type: 'text', text: dumped }] }] };
+				}
+				return { output: [{ type: 'function_call', callId: 'ok', name: 'create_file', argumentsJson: '{"path":"index.html","content":"hi"}' }] };
+			},
+			async handle => {
+				const response = await fetch(responsesUrl(handle, 'openrouter'), {
+					method: 'POST',
+					headers: authHeaders(handle),
+					body: JSON.stringify({
+						model: 'deepseek',
+						tools: [{ type: 'function', name: 'create_file' }],
+						input: [{ type: 'message', role: 'user', content: [{ type: 'input_text', text: 'создай калькулятор' }] }],
+					}),
+				});
+				const body = await response.json() as { output: Array<{ type: string; call_id?: string }> };
+				assert.strictEqual(response.status, 200);
+				assert.deepStrictEqual(body.output.map(item => item.call_id), ['ok']);
+			},
+		);
+		assert.strictEqual(seen.length, 2);
+		const last = seen[1].input.at(-1);
+		const text = last?.type === 'message' && last.content[0].type === 'text' ? last.content[0].text : undefined;
+		assert.strictEqual(text, MISSED_TOOL_CALL_CONTINUATION);
+	});
+
+	test('leaves a normal answer and a summary after a tool result alone', () => {
+		const tools = [{ type: 'function' as const, name: 'create_file' }];
+		const file = '```html index.html\n' + '<p>ok</p>'.repeat(20) + '\n```';
+		const ask: IByokLmChatRequest = {
+			vendor: 'openrouter', modelId: 'deepseek', tools,
+			input: [{ type: 'message', role: 'user', content: [{ type: 'text', text: 'создай страницу' }] }],
+		};
+		assert.strictEqual(missedToolCallContinuation(ask, {
+			output: [{ type: 'message', content: [{ type: 'text', text: 'Готово, страница про калькулятор.' }] }],
+		}), undefined);
+		assert.ok(missedToolCallContinuation(ask, {
+			output: [{ type: 'message', content: [{ type: 'text', text: file }] }],
+		}));
+		assert.strictEqual(missedToolCallContinuation({
+			...ask,
+			input: [
+				...ask.input,
+				{ type: 'function_call', callId: 'c1', name: 'create_file', argumentsJson: '{}' },
+				{ type: 'function_call_output', callId: 'c1', output: 'wrote index.html' },
+			],
+		}, { output: [{ type: 'message', content: [{ type: 'text', text: file }] }] }), undefined);
+		assert.strictEqual(missedToolCallContinuation({
+			vendor: 'openrouter', modelId: 'deepseek',
+			tools: [{ type: 'function', name: 'grep_search' }],
+			input: ask.input,
+		}, { output: [{ type: 'message', content: [{ type: 'text', text: file }] }] }), undefined);
+	});
+
+	test('does not ask again when the cut response had no tools to retry', () => {
+		const request: IByokLmChatRequest = { vendor: 'openrouter', modelId: 'deepseek', input: [] };
+		const result: IByokLmChatResult = { truncatedToolCall: true, output: [{ type: 'function_call', callId: 'cut', name: 'create_file', argumentsJson: '{' }] };
+		assert.strictEqual(truncatedToolCallContinuation(request, result), undefined);
+		const explained = explainTruncatedToolCall(result);
+		assert.strictEqual(explained.truncatedToolCall, undefined);
+		assert.strictEqual(explained.output.some(item => item.type === 'function_call'), false);
+		assert.strictEqual(explained.output.some(item => item.type === 'message' && item.content.some(part => part.type === 'text' && part.text.includes('не выполнено'))), true);
+	});
 
 	test('serves the unauthenticated health check', async () => {
 		await withProxy(
@@ -329,6 +472,30 @@ suite('ByokLmProxyService', () => {
 				});
 				assert.strictEqual(response.status, 404);
 			},
+		);
+	});
+
+	test('writes text deltas as they arrive and closes the response afterwards', async () => {
+		const stream = store.add(new Emitter<IByokLmStreamEvent>());
+		await withProxy(
+			async request => {
+				stream.fire({ streamId: request.streamId ?? '', part: { type: 'text', text: 'Hel' } });
+				stream.fire({ streamId: request.streamId ?? '', part: { type: 'text', text: 'lo' } });
+				return { output: [{ type: 'message', content: [{ type: 'text', text: 'Hello' }] }] };
+			},
+			async handle => {
+				const response = await fetch(responsesUrl(handle, 'acme'), {
+					method: 'POST',
+					headers: authHeaders(handle),
+					body: JSON.stringify({ model: 'm', input: 'hi', stream: true }),
+				});
+				const text = await response.text();
+				const hello = text.indexOf('"delta":"Hel"');
+				const rest = text.indexOf('"delta":"lo"');
+				const done = text.indexOf('event: response.completed');
+				assert.ok(hello >= 0 && rest > hello && done > rest, text);
+			},
+			stream.event,
 		);
 	});
 

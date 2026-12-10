@@ -108,6 +108,11 @@ export interface IByokLmChatRequest {
 	readonly previousResponseId?: string;
 	readonly reasoningEffort?: string;
 	readonly modelOptions?: Record<string, unknown>;
+	/**
+	 * When set, {@link IAgentHostByokLmHandler.onDidStream} emits parts for this
+	 * request while {@link IAgentHostByokLmHandler.chat} is still running.
+	 */
+	readonly streamId?: string;
 }
 
 export interface IByokLmOutputMessageItem {
@@ -121,9 +126,26 @@ export type IByokLmOutputItem =
 	IByokLmFunctionCallItem |
 	IByokLmCustomToolCallItem;
 
+/** One piece of a BYOK response, emitted before the buffered {@link IByokLmChatResult}. */
+export type IByokLmStreamPart =
+	| { readonly type: 'text'; readonly text: string }
+	| { readonly type: 'reasoning'; readonly id?: string; readonly text: string }
+	| { readonly type: 'tool_arguments'; readonly callId: string; readonly name: string; readonly argumentsDelta: string; readonly custom?: boolean };
+
+export interface IByokLmStreamEvent {
+	readonly streamId: string;
+	readonly part: IByokLmStreamPart;
+}
+
 export interface IByokLmChatResult {
 	readonly output: IByokLmOutputItem[];
 	readonly responseId?: string;
+	/**
+	 * A tool call in this response was cut off by the output limit or had
+	 * arguments that were not valid JSON. Those calls are omitted from
+	 * {@link output}. The agent host asks the model once to continue in smaller calls.
+	 */
+	readonly truncatedToolCall?: boolean;
 	readonly usage?: {
 		readonly inputTokens?: number;
 		readonly outputTokens?: number;
@@ -210,6 +232,12 @@ export interface IAgentHostByokLmHandler {
 	readonly onDidChangeModels?: Event<void>;
 
 	/**
+	 * Parts of a chat whose request set {@link IByokLmChatRequest.streamId}.
+	 * Optional: callers that only need the buffered result may omit it.
+	 */
+	readonly onDidStream?: Event<IByokLmStreamEvent>;
+
+	/**
 	 * Run a BYOK Responses request against the extension-registered model that
 	 * matches `request.vendor` + `request.modelId`. Rejects (or resolves with
 	 * {@link IByokLmChatResult.error}) when no such model is available.
@@ -233,4 +261,6 @@ export interface IByokLmBridgeConnection {
 	chat(request: IByokLmChatRequest): Promise<IByokLmChatResult>;
 	/** Emits the renderer's current BYOK model snapshot on subscribe and on every change. */
 	readonly onDidChangeModels: Event<IByokLmModelInfo[]>;
+	/** Parts emitted while {@link chat} is running, for requests that set `streamId`. */
+	readonly onDidStream?: Event<IByokLmStreamEvent>;
 }

@@ -906,6 +906,8 @@ export class CopilotLanguageModelWrapper extends Disposable {
 
 	async provideLanguageModelResponse(endpoint: IChatEndpoint, messages: Array<vscode.LanguageModelChatMessage | vscode.LanguageModelChatMessage2>, options: vscode.ProvideLanguageModelChatResponseOptions, extensionId: string | undefined, progress: vscode.Progress<LMResponsePart>, token: vscode.CancellationToken): Promise<void> {
 		let thinkingActive = false;
+		let truncatedToolCall = false;
+		const streamedToolArguments = new Map<string, string>();
 		const finishCallback: FinishedCallback = async (_text, index, delta): Promise<undefined> => {
 			if (delta.thinking) {
 				if (isEncryptedThinkingDelta(delta.thinking)) {
@@ -928,19 +930,37 @@ export class CopilotLanguageModelWrapper extends Disposable {
 			if (delta.text) {
 				progress.report(new vscode.LanguageModelTextPart(delta.text));
 			}
-			if (delta.copilotToolCalls) {
+			if (delta.outputTruncated) {
+				truncatedToolCall = true;
+			}
+			if (delta.copilotToolCallStreamUpdates && !delta.outputTruncated) {
+				for (const update of delta.copilotToolCallStreamUpdates) {
+					const callId = update.id || update.name;
+					const previous = streamedToolArguments.get(callId) ?? '';
+					const next = update.arguments ?? '';
+					const argumentsDelta = next.startsWith(previous) ? next.slice(previous.length) : next;
+					streamedToolArguments.set(callId, next.startsWith(previous) ? next : previous + next);
+					if (!argumentsDelta) {
+						continue;
+					}
+					progress.report(new vscode.LanguageModelDataPart(
+						new TextEncoder().encode(JSON.stringify({ callId, name: update.name, argumentsDelta })),
+						CustomDataPartMimeTypes.ToolCallDelta,
+					));
+				}
+			}
+			if (delta.copilotToolCalls && !delta.outputTruncated) {
 				for (const call of delta.copilotToolCalls) {
 					// Anthropic models send "" (empty string) for tools with no parameters.
 					let parameters: object;
 					try {
 						parameters = JSON.parse(call.arguments || '{}');
 					} catch (err) {
-						// The model can stream malformed JSON for tool arguments. Log it for
-						// diagnostics and fall back to empty parameters so the tool call is still
-						// surfaced to the extension (matching other tool-call consumers) instead of
-						// leaking an unhandled rejection out of this fire-and-forget callback.
+						// Cut or malformed arguments must not become an empty call. The marker
+						// drops every call from this response and asks for a smaller retry.
+						truncatedToolCall = true;
 						this._logService.error(err, `Got invalid JSON for tool call: ${call.arguments}`);
-						parameters = {};
+						continue;
 					}
 					progress.report(new vscode.LanguageModelToolCallPart(call.id, call.name, parameters));
 				}
@@ -955,6 +975,12 @@ export class CopilotLanguageModelWrapper extends Disposable {
 			return undefined;
 		};
 		const usage = await this._provideLanguageModelResponse(endpoint, messages, options, extensionId, finishCallback, token);
+		if (truncatedToolCall) {
+			progress.report(new vscode.LanguageModelDataPart(
+				new TextEncoder().encode(JSON.stringify({ truncatedToolCall: true })),
+				CustomDataPartMimeTypes.FinishReason,
+			));
+		}
 		if (usage) {
 			progress.report(new vscode.LanguageModelDataPart(new TextEncoder().encode(JSON.stringify(usage)), CustomDataPartMimeTypes.Usage));
 		}

@@ -368,6 +368,58 @@ suite('AgentHostByokLmHandler', () => {
 		});
 	});
 
+	test('emits text while the request runs when a stream id is set', async () => {
+		const service = new TestLanguageModelsService(
+			new Map([['id-acme-claude', byokModel('acme', 'claude')]]),
+			() => responseOf([
+				{ type: 'text', value: 'hello ' },
+				{ type: 'text', value: 'world' },
+			]),
+		);
+		const handler = createHandler(service);
+		const parts: unknown[] = [];
+		const subscription = handler.onDidStream(event => parts.push(event.part));
+
+		await handler.chat({
+			vendor: 'acme',
+			modelId: 'claude',
+			streamId: 's1',
+			input: [{ type: 'message', role: 'user', content: [{ type: 'text', text: 'hi' }] }],
+		}, CancellationToken.None);
+
+		subscription.dispose();
+		assert.deepStrictEqual(parts, [
+			{ type: 'text', text: 'hello ' },
+			{ type: 'text', text: 'world' },
+		]);
+	});
+
+	test('drops a cut tool call instead of returning it for execution', async () => {
+		const service = new TestLanguageModelsService(
+			new Map([['id-acme-claude', byokModel('acme', 'claude')]]),
+			() => responseOf([
+				{ type: 'text', value: 'writing the file' },
+				{ type: 'tool_use', name: 'create_file', toolCallId: 'cut', parameters: { path: 'a.txt' } },
+				{ type: 'data', mimeType: 'finish_reason', data: VSBuffer.fromString('{"truncatedToolCall":true}') },
+			]),
+		);
+		const handler = createHandler(service);
+
+		const result = await handler.chat({
+			vendor: 'acme',
+			modelId: 'claude',
+			input: [{ type: 'message', role: 'user', content: [{ type: 'text', text: 'hi' }] }],
+			tools: [{ type: 'function', name: 'create_file' }],
+		}, CancellationToken.None);
+
+		assert.deepStrictEqual(result, {
+			output: [{ type: 'message', content: [{ type: 'text', text: 'writing the file' }] }],
+			responseId: undefined,
+			usage: undefined,
+			truncatedToolCall: true,
+		});
+	});
+
 	test('combines streamed thinking chunks into one summary entry', async () => {
 		const service = new TestLanguageModelsService(
 			new Map([['id-deepseek', byokModel('customendpoint', 'deepseek')]]),

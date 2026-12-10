@@ -59,6 +59,11 @@ interface OpenRouterModelData {
 	arni_free?: boolean;
 	/** The backend recommends this model; the picker leads with it. */
 	arni_recommended?: boolean;
+	/**
+	 * Overrides the id heuristic for the "Для разработки" picker mark.
+	 * `true` marks a model the backend has checked; `false` keeps the mark off.
+	 */
+	arni_development?: boolean;
 	arni_cache?: 'explicit' | 'automatic';
 	/** Red means the API will hand this free model's requests to another free model. */
 	arni_traffic?: 'green' | 'yellow' | 'red' | 'unknown';
@@ -194,6 +199,43 @@ export const JOIN_PRO_WAITLIST_COMMAND = 'arni.joinProWaitlist';
  */
 function isFreeOpenRouterModel(model: OpenRouterModelData): boolean {
 	return model.id.endsWith(':free');
+}
+
+/**
+ * Paid models that edit files through native tool calls. The id is only a hint:
+ * a free model is left unmarked, because several of them imitate tools in chat
+ * text, and `arni_development` from the catalog wins over the hint.
+ */
+const DEVELOPMENT_MODEL_ID = /(?:^|[/.])(?:deepseek|claude|gpt-|gemini|glm|kimi|moonshot|minimax|codestral|devstral|qwen3?-coder)/i;
+
+export function isDevelopmentModel(model: { readonly id: string; readonly toolCalling: boolean; readonly free: boolean; readonly marked?: boolean }): boolean {
+	if (!model.toolCalling) {
+		return false;
+	}
+	if (model.marked === true) {
+		return true;
+	}
+	if (model.marked === false || model.free) {
+		return false;
+	}
+	return DEVELOPMENT_MODEL_ID.test(model.id);
+}
+
+/**
+ * Prompt tokens the agent should compact against.
+ *
+ * The Arni backend accepts a request only while its UTF-8 JSON stays under
+ * `max(200_000, contextWindow * 4)` bytes. Cyrillic and tool schemas use more
+ * than four bytes per token, so a prompt that still fits the token window can
+ * be rejected as `context_too_large` before the agent compacts. Eight bytes per
+ * token leaves that room. A tiny window is unchanged: the byte floor is larger
+ * than its token budget.
+ */
+export function agentPromptTokenBudget(contextWindow: number, maxOutputTokens: number): number {
+	const byteLimit = Math.max(200_000, contextWindow * 4);
+	const fromBytes = Math.floor(byteLimit / 8);
+	const fromWindow = Math.max(1, contextWindow - maxOutputTokens);
+	return Math.max(1, Math.min(fromWindow, fromBytes));
 }
 
 export function rankOpenRouterModelId(id: string): number {
@@ -801,21 +843,27 @@ export class OpenRouterLMProvider extends AbstractOpenAICompatibleLMProvider {
 		const priceLabel = !free && rates?.every(value => Number.isFinite(value) && value >= 0)
 			? vscode.l10n.t(' · {0} / {1} за 1М вх./вых.', this.money(rates[0] * 1_000_000, 6), this.money(rates[1] * 1_000_000, 6)) : '';
 		const modalities = openRouterModelData.architecture?.input_modalities;
-		const labels = openRouterModelData.arni_provider || free ? [
+		const toolCalling = supportedParameters.includes('tools');
+		const status = openRouterModelData.arni_provider || free ? [
 			free ? vscode.l10n.t('Бесплатно · {0}', this.money(0)) : vscode.l10n.t('Платная'),
 			// Say so up front: sending a picture to a text-only model fails with "vision_unavailable". An older backend sends no modalities and gets no label.
 			...(modalities?.includes('image') ? [vscode.l10n.t('Изображения')] : modalities ? [vscode.l10n.t('Без изображений')] : []),
 			...(openRouterModelData.arni_cache ? [vscode.l10n.t('Кэш')] : []),
 			// The API answers a red free model with another free model; say so before the user picks it.
 			...(free && openRouterModelData.arni_traffic === 'red' ? [vscode.l10n.t('Перегружена, ответит другая')] : []),
-		].join(' · ') : '';
+		] : [];
+		// First, so it stays visible in the Agents window, whose picker shows this name and no separate badge.
+		if (isDevelopmentModel({ id: openRouterModelData.id, toolCalling, free, marked: openRouterModelData.arni_development })) {
+			status.unshift(vscode.l10n.t('Для разработки'));
+		}
+		const labels = status.join(' · ');
 		const source = openRouterModelData.arni_provider === 'bedrock' ? 'AWS Bedrock' : openRouterModelData.arni_provider === 'openrouter' ? 'OpenRouter' : undefined;
 		const name = source ? vscode.l10n.t('{0} · {1}', source, openRouterModelData.name) : openRouterModelData.name;
 		return {
 			name: name + priceLabel + (labels ? ` · ${labels}` : ''),
-			toolCalling: supportedParameters.includes('tools'),
+			toolCalling,
 			vision: openRouterModelData.architecture?.input_modalities?.includes('image') ?? false,
-			maxInputTokens: contextWindow - maxOutputTokens,
+			maxInputTokens: agentPromptTokenBudget(contextWindow, maxOutputTokens),
 			maxOutputTokens,
 			supportsReasoningEffort
 		};

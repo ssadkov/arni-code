@@ -10,6 +10,10 @@ export namespace CustomDataPartMimeTypes {
 	export const ContextManagement = 'context_management';
 	export const PhaseData = 'phase_data';
 	export const Usage = 'usage';
+	/** A tool call was cut off by the output limit, or its arguments were not valid JSON. */
+	export const FinishReason = 'finish_reason';
+	/** Incremental tool-call arguments. The JSON body is `{ callId, name, argumentsDelta }`. */
+	export const ToolCallDelta = 'tool_call_delta';
 }
 
 export const CacheType = 'ephemeral';

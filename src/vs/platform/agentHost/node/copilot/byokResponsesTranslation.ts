@@ -11,6 +11,7 @@ import {
 	IByokLmContentPart,
 	IByokLmInputItem,
 	IByokLmOutputItem,
+	IByokLmStreamPart,
 	IByokLmTool,
 } from '../../common/agentHostByokLm.js';
 
@@ -523,4 +524,316 @@ export function bridgeResultToResponsesSseFrames(result: IByokLmChatResult, mode
 
 export function responsesErrorBody(message: string, type = 'api_error'): string {
 	return JSON.stringify({ error: { message, type } });
+}
+
+interface IOpenStreamItem {
+	readonly id: string;
+	readonly outputIndex: number;
+	text: string;
+}
+
+interface IOpenToolCall {
+	readonly id: string;
+	readonly outputIndex: number;
+	readonly callId: string;
+	readonly name: string;
+	readonly custom: boolean;
+	args: string;
+	closed: boolean;
+}
+
+/**
+ * Turns BYOK stream parts into OpenAI Responses SSE as they arrive, then closes
+ * the response from the buffered result. A tool call is marked done only when
+ * that result still contains it, so a cut call is not executed.
+ */
+export class ResponsesStreamWriter {
+	private readonly _sequence = { value: 0 };
+	private readonly _responseId = nextId('resp');
+	private _nextIndex = 0;
+	private _message: IOpenStreamItem | undefined;
+	private _reasoning: IOpenStreamItem | undefined;
+	private readonly _calls = new Map<string, IOpenToolCall>();
+
+	start(model: string): string[] {
+		const skeleton = responseEnvelope(this._responseId, model, 'in_progress', [], undefined);
+		return [
+			sseEvent('response.created', { type: 'response.created', sequence_number: this._sequence.value++, response: skeleton }),
+			sseEvent('response.in_progress', { type: 'response.in_progress', sequence_number: this._sequence.value++, response: skeleton }),
+		];
+	}
+
+	push(part: IByokLmStreamPart): string[] {
+		switch (part.type) {
+			case 'text':
+				return this._pushText(part.text);
+			case 'reasoning':
+				return this._pushReasoning(part.text);
+			case 'tool_arguments':
+				return this._pushToolArguments(part.callId, part.name, part.argumentsDelta, part.custom === true);
+		}
+	}
+
+	finish(result: IByokLmChatResult, model: string): string[] {
+		const frames: string[] = [];
+		const message = result.output.find(item => item.type === 'message');
+		const messageText = message?.type === 'message' ? message.content.map(part => part.text).join('') : undefined;
+		frames.push(...this._finishMessage(messageText));
+		frames.push(...this._finishReasoning());
+		for (const item of result.output) {
+			if (item.type === 'function_call') {
+				frames.push(...this._finishCall(item.callId, item.name, item.argumentsJson, false));
+			} else if (item.type === 'custom_tool_call') {
+				frames.push(...this._finishCall(item.callId, item.name, item.input, true));
+			}
+		}
+		const output = this._completedOutput();
+		const prepared = prepareResponse({ ...result, output: result.output }, model);
+		const completed = responseEnvelope(this._responseId, model, 'completed', output, prepared.completed.usage);
+		frames.push(sseEvent('response.completed', { type: 'response.completed', sequence_number: this._sequence.value++, response: completed }));
+		return frames;
+	}
+
+	private _pushText(text: string): string[] {
+		if (!text) {
+			return [];
+		}
+		const frames: string[] = [];
+		if (!this._message) {
+			this._message = { id: nextId('msg'), outputIndex: this._nextIndex++, text: '' };
+			frames.push(sseEvent('response.output_item.added', {
+				type: 'response.output_item.added',
+				sequence_number: this._sequence.value++,
+				output_index: this._message.outputIndex,
+				item: { id: this._message.id, type: 'message', role: 'assistant', status: 'in_progress', content: [] },
+			}));
+			frames.push(sseEvent('response.content_part.added', {
+				type: 'response.content_part.added',
+				sequence_number: this._sequence.value++,
+				item_id: this._message.id,
+				output_index: this._message.outputIndex,
+				content_index: 0,
+				part: { type: 'output_text', text: '', annotations: [], logprobs: [] },
+			}));
+		}
+		this._message.text += text;
+		frames.push(sseEvent('response.output_text.delta', {
+			type: 'response.output_text.delta',
+			sequence_number: this._sequence.value++,
+			item_id: this._message.id,
+			output_index: this._message.outputIndex,
+			content_index: 0,
+			delta: text,
+			logprobs: [],
+		}));
+		return frames;
+	}
+
+	private _pushReasoning(text: string): string[] {
+		if (!text) {
+			return [];
+		}
+		const frames: string[] = [];
+		if (!this._reasoning) {
+			this._reasoning = { id: nextId('rs'), outputIndex: this._nextIndex++, text: '' };
+			frames.push(sseEvent('response.output_item.added', {
+				type: 'response.output_item.added',
+				sequence_number: this._sequence.value++,
+				output_index: this._reasoning.outputIndex,
+				item: { id: this._reasoning.id, type: 'reasoning', status: 'in_progress', summary: [], encrypted_content: null },
+			}));
+			frames.push(sseEvent('response.reasoning_summary_part.added', {
+				type: 'response.reasoning_summary_part.added',
+				sequence_number: this._sequence.value++,
+				item_id: this._reasoning.id,
+				output_index: this._reasoning.outputIndex,
+				summary_index: 0,
+				part: { type: 'summary_text', text: '' },
+			}));
+		}
+		this._reasoning.text += text;
+		frames.push(sseEvent('response.reasoning_summary_text.delta', {
+			type: 'response.reasoning_summary_text.delta',
+			sequence_number: this._sequence.value++,
+			item_id: this._reasoning.id,
+			output_index: this._reasoning.outputIndex,
+			summary_index: 0,
+			delta: text,
+		}));
+		return frames;
+	}
+
+	private _pushToolArguments(callId: string, name: string, argumentsDelta: string, custom: boolean): string[] {
+		if (!argumentsDelta) {
+			return [];
+		}
+		const frames: string[] = [];
+		let call = this._calls.get(callId);
+		if (!call) {
+			call = { id: nextId(custom ? 'ctc' : 'fc'), outputIndex: this._nextIndex++, callId, name, custom, args: '', closed: false };
+			this._calls.set(callId, call);
+			frames.push(sseEvent('response.output_item.added', {
+				type: 'response.output_item.added',
+				sequence_number: this._sequence.value++,
+				output_index: call.outputIndex,
+				item: call.custom
+					? { id: call.id, type: 'custom_tool_call', status: 'in_progress', call_id: call.callId, name: call.name, input: '' }
+					: { id: call.id, type: 'function_call', status: 'in_progress', call_id: call.callId, name: call.name, arguments: '' },
+			}));
+		}
+		call.args += argumentsDelta;
+		frames.push(call.custom
+			? sseEvent('response.custom_tool_call_input.delta', {
+				type: 'response.custom_tool_call_input.delta',
+				sequence_number: this._sequence.value++,
+				item_id: call.id,
+				output_index: call.outputIndex,
+				delta: argumentsDelta,
+			})
+			: sseEvent('response.function_call_arguments.delta', {
+				type: 'response.function_call_arguments.delta',
+				sequence_number: this._sequence.value++,
+				item_id: call.id,
+				output_index: call.outputIndex,
+				delta: argumentsDelta,
+			}));
+		return frames;
+	}
+
+	private _finishMessage(finalText: string | undefined): string[] {
+		const frames: string[] = [];
+		if (!this._message && finalText) {
+			frames.push(...this._pushText(finalText));
+		} else if (this._message && finalText && finalText.startsWith(this._message.text) && finalText.length > this._message.text.length) {
+			frames.push(...this._pushText(finalText.slice(this._message.text.length)));
+		}
+		if (!this._message) {
+			return frames;
+		}
+		const text = this._message.text;
+		frames.push(sseEvent('response.output_text.done', {
+			type: 'response.output_text.done',
+			sequence_number: this._sequence.value++,
+			item_id: this._message.id,
+			output_index: this._message.outputIndex,
+			content_index: 0,
+			text,
+			logprobs: [],
+		}));
+		frames.push(sseEvent('response.content_part.done', {
+			type: 'response.content_part.done',
+			sequence_number: this._sequence.value++,
+			item_id: this._message.id,
+			output_index: this._message.outputIndex,
+			content_index: 0,
+			part: { type: 'output_text', text, annotations: [], logprobs: [] },
+		}));
+		frames.push(sseEvent('response.output_item.done', {
+			type: 'response.output_item.done',
+			sequence_number: this._sequence.value++,
+			output_index: this._message.outputIndex,
+			item: { id: this._message.id, type: 'message', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text, annotations: [], logprobs: [] }] },
+		}));
+		return frames;
+	}
+
+	private _finishReasoning(): string[] {
+		if (!this._reasoning) {
+			return [];
+		}
+		const text = this._reasoning.text;
+		const part = { type: 'summary_text', text };
+		return [
+			sseEvent('response.reasoning_summary_text.done', {
+				type: 'response.reasoning_summary_text.done',
+				sequence_number: this._sequence.value++,
+				item_id: this._reasoning.id,
+				output_index: this._reasoning.outputIndex,
+				summary_index: 0,
+				text,
+			}),
+			sseEvent('response.reasoning_summary_part.done', {
+				type: 'response.reasoning_summary_part.done',
+				sequence_number: this._sequence.value++,
+				item_id: this._reasoning.id,
+				output_index: this._reasoning.outputIndex,
+				summary_index: 0,
+				part,
+			}),
+			sseEvent('response.output_item.done', {
+				type: 'response.output_item.done',
+				sequence_number: this._sequence.value++,
+				output_index: this._reasoning.outputIndex,
+				item: { id: this._reasoning.id, type: 'reasoning', status: 'completed', summary: [part], encrypted_content: null },
+			}),
+		];
+	}
+
+	private _finishCall(callId: string, name: string, args: string, custom: boolean): string[] {
+		const frames: string[] = [];
+		let call = this._calls.get(callId);
+		if (!call) {
+			frames.push(...this._pushToolArguments(callId, name, args, custom));
+			call = this._calls.get(callId);
+		} else if (args.startsWith(call.args) && args.length > call.args.length) {
+			frames.push(...this._pushToolArguments(callId, name, args.slice(call.args.length), custom));
+		}
+		if (!call || call.closed) {
+			return frames;
+		}
+		call.args = args;
+		call.closed = true;
+		frames.push(call.custom
+			? sseEvent('response.custom_tool_call_input.done', {
+				type: 'response.custom_tool_call_input.done',
+				sequence_number: this._sequence.value++,
+				item_id: call.id,
+				output_index: call.outputIndex,
+				input: args,
+			})
+			: sseEvent('response.function_call_arguments.done', {
+				type: 'response.function_call_arguments.done',
+				sequence_number: this._sequence.value++,
+				item_id: call.id,
+				output_index: call.outputIndex,
+				arguments: args,
+			}));
+		frames.push(sseEvent('response.output_item.done', {
+			type: 'response.output_item.done',
+			sequence_number: this._sequence.value++,
+			output_index: call.outputIndex,
+			item: call.custom
+				? { id: call.id, type: 'custom_tool_call', status: 'completed', call_id: call.callId, name: call.name, input: args }
+				: { id: call.id, type: 'function_call', status: 'completed', call_id: call.callId, name: call.name, arguments: args },
+		}));
+		return frames;
+	}
+
+	private _completedOutput(): ResponsesOutputItem[] {
+		const items: { index: number; item: ResponsesOutputItem }[] = [];
+		if (this._message) {
+			items.push({
+				index: this._message.outputIndex,
+				item: { id: this._message.id, type: 'message', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: this._message.text, annotations: [], logprobs: [] }] },
+			});
+		}
+		if (this._reasoning) {
+			items.push({
+				index: this._reasoning.outputIndex,
+				item: { id: this._reasoning.id, type: 'reasoning', status: 'completed', summary: [{ type: 'summary_text', text: this._reasoning.text }], encrypted_content: null },
+			});
+		}
+		for (const call of this._calls.values()) {
+			if (!call.closed) {
+				continue;
+			}
+			items.push({
+				index: call.outputIndex,
+				item: call.custom
+					? { id: call.id, type: 'custom_tool_call', status: 'completed', call_id: call.callId, name: call.name, input: call.args }
+					: { id: call.id, type: 'function_call', status: 'completed', call_id: call.callId, name: call.name, arguments: call.args },
+			});
+		}
+		return items.sort((a, b) => a.index - b.index).map(entry => entry.item);
+	}
 }

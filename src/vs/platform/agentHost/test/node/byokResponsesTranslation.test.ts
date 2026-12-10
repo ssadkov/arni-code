@@ -11,6 +11,7 @@ import {
 	bridgeResultToResponsesSseFrames,
 	IResponsesRequest,
 	responsesRequestToBridge,
+	ResponsesStreamWriter,
 	ResponsesTranslationError,
 } from '../../node/copilot/byokResponsesTranslation.js';
 
@@ -85,6 +86,36 @@ suite('byokResponsesTranslation', () => {
 				{ type: 'input_image', image_url: 'https://example.com/frame.png' },
 			] }] }), ResponsesTranslationError);
 		}
+	});
+
+	test('streams text and tool arguments before the call is done, and does not finish a dropped call', () => {
+		const writer = new ResponsesStreamWriter();
+		const frames = [
+			...writer.start('deepseek'),
+			...writer.push({ type: 'text', text: 'Hel' }),
+			...writer.push({ type: 'text', text: 'lo' }),
+			...writer.push({ type: 'tool_arguments', callId: 'kept', name: 'create_file', argumentsDelta: '{"path":' }),
+			...writer.push({ type: 'tool_arguments', callId: 'kept', name: 'create_file', argumentsDelta: '"a.txt"}' }),
+			...writer.push({ type: 'tool_arguments', callId: 'cut', name: 'create_file', argumentsDelta: '{"path":' }),
+			...writer.finish({
+				output: [{ type: 'function_call', callId: 'kept', name: 'create_file', argumentsJson: '{"path":"a.txt"}' }],
+			}, 'deepseek'),
+		];
+		const events = frames.map(frame => {
+			const lines = frame.trim().split('\n');
+			return { event: lines[0].slice('event: '.length), data: JSON.parse(lines[1].slice('data: '.length)) as Record<string, unknown> };
+		});
+		const textDeltas = events.filter(event => event.event === 'response.output_text.delta').map(event => event.data.delta);
+		const argDeltas = events.filter(event => event.event === 'response.function_call_arguments.delta').map(event => event.data.delta);
+		const argDone = events.filter(event => event.event === 'response.function_call_arguments.done').map(event => event.data.arguments);
+		const completed = events.at(-1)?.data.response as { output: Array<{ type: string; call_id?: string }> };
+		assert.deepStrictEqual({ textDeltas, argDeltas, argDone, completedCalls: completed.output.filter(item => item.type === 'function_call').map(item => item.call_id) }, {
+			textDeltas: ['Hel', 'lo'],
+			argDeltas: ['{"path":', '"a.txt"}', '{"path":'],
+			argDone: ['{"path":"a.txt"}'],
+			completedCalls: ['kept'],
+		});
+		assert.ok(events.findIndex(event => event.event === 'response.output_text.delta') < events.findIndex(event => event.event === 'response.completed'));
 	});
 
 	test('rejects missing models and unsupported input items', () => {

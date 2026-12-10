@@ -142,9 +142,12 @@ export async function defaultNonStreamChatResponseProcessor(response: Response, 
 				id: tool.id ?? '',
 			});
 		}
+		const outputTruncated = choice.finish_reason === FinishedCompletionReason.Length && functionCall.length > 0;
 		await finishCallback(messageText, i, {
 			text: messageText,
-			copilotToolCalls: functionCall,
+			// A cut call is not executable. The marker asks for another, smaller attempt.
+			copilotToolCalls: outputTruncated ? undefined : functionCall,
+			outputTruncated,
 		});
 		completions.push(completion);
 	}

@@ -15,6 +15,7 @@ import {
 	IByokLmChatRequest,
 	IByokLmChatResult,
 	IByokLmModelInfo,
+	IByokLmStreamEvent,
 } from './agentHostByokLm.js';
 
 /**
@@ -38,6 +39,7 @@ export function createAgentHostClientByokLmConnection(channel: IChannel): IByokL
 	return {
 		chat: (request) => channel.call('chat', request) as Promise<IByokLmChatResult>,
 		onDidChangeModels: channel.listen<IByokLmModelInfo[]>('models'),
+		onDidStream: channel.listen<IByokLmStreamEvent>('stream'),
 	};
 }
 
@@ -58,6 +60,9 @@ export class AgentHostClientByokLmChannel implements IServerChannel {
 	listen<T>(_ctx: unknown, event: string): Event<T> {
 		if (event === 'models') {
 			return this._modelsSnapshotEvent() as Event<T>;
+		}
+		if (event === 'stream') {
+			return (this._handler.onDidStream ?? Event.None) as Event<T>;
 		}
 		throw new Error(`No event '${event}' on AgentHostClientByokLmChannel`);
 	}
@@ -116,7 +121,7 @@ export class AgentHostClientByokLmChannel implements IServerChannel {
 export class NullAgentHostClientByokLmChannel implements IServerChannel {
 
 	listen<T>(_ctx: unknown, event: string): Event<T> {
-		if (event === 'models') {
+		if (event === 'models' || event === 'stream') {
 			return Event.None;
 		}
 		throw new Error(`No event '${event}' on NullAgentHostClientByokLmChannel`);

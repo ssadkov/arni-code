@@ -18,6 +18,7 @@ import {
 	IByokLmModelInfo,
 	IByokLmOutputItem,
 	IByokLmReasoningItem,
+	IByokLmStreamEvent,
 } from '../../../../../../platform/agentHost/common/agentHostByokLm.js';
 import { IContextKeyService } from '../../../../../../platform/contextkey/common/contextkey.js';
 import { ILogService } from '../../../../../../platform/log/common/log.js';
@@ -34,6 +35,10 @@ import { SessionType } from '../../../common/chatSessionsService.js';
 
 const STATEFUL_MARKER_MIME_TYPE = 'stateful_marker';
 const USAGE_MIME_TYPE = 'usage';
+/** Matches `CustomDataPartMimeTypes.FinishReason` in the Copilot extension. */
+const FINISH_REASON_MIME_TYPE = 'finish_reason';
+/** Matches `CustomDataPartMimeTypes.ToolCallDelta` in the Copilot extension. */
+const TOOL_CALL_DELTA_MIME_TYPE = 'tool_call_delta';
 const REASONING_METADATA_PREFIX = 'vscode-reasoning-metadata:';
 const VSCODE_REASONING_SUMMARY_PART_DONE = 'vscode_reasoning_summary_part_done';
 const CLIENT_BYOK_CONTEXT_KEYS = new Set([ChatEntitlementContextKeys.clientByokEnabled.key]);
@@ -53,6 +58,10 @@ export class AgentHostByokLmHandler extends Disposable implements IAgentHostByok
 	private readonly _onDidChangeModels = this._register(new Emitter<void>());
 	/** Fires when the renderer's BYOK models change, so the node agent host re-enumerates. */
 	readonly onDidChangeModels = this._onDidChangeModels.event;
+
+	private readonly _onDidStream = this._register(new Emitter<IByokLmStreamEvent>());
+	/** Parts of a request that set `streamId`, emitted before `chat` resolves. */
+	readonly onDidStream = this._onDidStream.event;
 
 	constructor(
 		@ILanguageModelsService private readonly _languageModelsService: ILanguageModelsService,
@@ -112,46 +121,81 @@ export class AgentHostByokLmHandler extends Disposable implements IAgentHostByok
 			const completedReasoningSummaryParts = new Set<string | undefined>();
 			let responseId: string | undefined;
 			let usage: IByokLmChatResult['usage'];
+			let truncatedToolCall = false;
+			const streamedToolCalls = new Set<string>();
+			const emit = (part: IByokLmStreamEvent['part']) => {
+				if (request.streamId) {
+					this._onDidStream.fire({ streamId: request.streamId, part });
+				}
+			};
 			const streaming = (async () => {
 				for await (const part of response.stream) {
 					const parts = Array.isArray(part) ? part : [part];
 					for (const p of parts) {
 						if (p.type === 'text') {
 							this._appendTextOutput(output, p.value);
+							if (p.value) {
+								emit({ type: 'text', text: p.value });
+							}
 						} else if (p.type === 'thinking') {
 							if (p.metadata?.[VSCODE_REASONING_SUMMARY_PART_DONE] === true) {
 								completedReasoningSummaryParts.add(p.id);
 							} else {
 								const startsNewSummaryPart = p.value.length > 0 && completedReasoningSummaryParts.delete(p.id);
 								this._appendReasoningOutput(output, p, startsNewSummaryPart);
+								const text = Array.isArray(p.value) ? p.value.join('') : p.value;
+								if (text) {
+									emit({ type: 'reasoning', id: p.id, text });
+								}
 							}
 						} else if (p.type === 'tool_use') {
 							if (customToolNames.has(p.name)) {
+								const input = this._customToolInput(p.parameters);
 								output.push({
 									type: 'custom_tool_call',
 									callId: p.toolCallId,
 									name: p.name,
-									input: this._customToolInput(p.parameters),
+									input,
 								});
+								if (!streamedToolCalls.has(p.toolCallId) && input) {
+									emit({ type: 'tool_arguments', callId: p.toolCallId, name: p.name, argumentsDelta: input, custom: true });
+								}
 							} else {
+								const argumentsJson = JSON.stringify(p.parameters ?? {});
 								output.push({
 									type: 'function_call',
 									callId: p.toolCallId,
 									name: p.name,
-									argumentsJson: JSON.stringify(p.parameters ?? {}),
+									argumentsJson,
 								});
+								if (!streamedToolCalls.has(p.toolCallId) && argumentsJson !== '{}') {
+									emit({ type: 'tool_arguments', callId: p.toolCallId, name: p.name, argumentsDelta: argumentsJson });
+								}
+							}
+						} else if (p.type === 'data' && p.mimeType === TOOL_CALL_DELTA_MIME_TYPE) {
+							const delta = this._decodeToolCallDelta(p.data);
+							if (delta) {
+								streamedToolCalls.add(delta.callId);
+								emit({ type: 'tool_arguments', callId: delta.callId, name: delta.name, argumentsDelta: delta.argumentsDelta });
 							}
 						} else if (p.type === 'data' && p.mimeType === STATEFUL_MARKER_MIME_TYPE) {
 							responseId = this._decodeStatefulMarker(p.data, request.modelId);
 						} else if (p.type === 'data' && p.mimeType === USAGE_MIME_TYPE) {
 							usage = this._decodeUsage(p.data);
+						} else if (p.type === 'data' && p.mimeType === FINISH_REASON_MIME_TYPE) {
+							truncatedToolCall = truncatedToolCall || this._decodeTruncatedToolCall(p.data);
 						}
 					}
 				}
 			})();
 
 			await Promise.all([response.result, streaming]);
-			return { output, responseId, usage };
+			return {
+				output: truncatedToolCall ? output.filter(item => item.type !== 'function_call' && item.type !== 'custom_tool_call') : output,
+				responseId,
+				usage,
+				...(truncatedToolCall ? { truncatedToolCall: true } : {}),
+			};
 		} catch (err) {
 			const message = err instanceof Error ? err.message : String(err);
 			this._logService.warn(`[AgentHostByokLmHandler] chat request failed for ${request.vendor}/${request.modelId}: ${message}`);
@@ -424,6 +468,27 @@ export class AgentHostByokLmHandler extends Disposable implements IAgentHostByok
 			return undefined;
 		}
 		return decoded.slice(separator + 1) || undefined;
+	}
+
+	private _decodeToolCallDelta(data: VSBuffer): { callId: string; name: string; argumentsDelta: string } | undefined {
+		try {
+			const value = JSON.parse(data.toString()) as { callId?: unknown; name?: unknown; argumentsDelta?: unknown };
+			if (typeof value.callId !== 'string' || typeof value.name !== 'string' || typeof value.argumentsDelta !== 'string' || !value.argumentsDelta) {
+				return undefined;
+			}
+			return { callId: value.callId, name: value.name, argumentsDelta: value.argumentsDelta };
+		} catch {
+			return undefined;
+		}
+	}
+
+	private _decodeTruncatedToolCall(data: VSBuffer): boolean {
+		try {
+			const value = JSON.parse(data.toString()) as { truncatedToolCall?: unknown };
+			return value.truncatedToolCall === true;
+		} catch {
+			return false;
+		}
 	}
 
 	private _decodeUsage(data: VSBuffer): IByokLmChatResult['usage'] {

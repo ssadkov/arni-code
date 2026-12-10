@@ -6,6 +6,8 @@
 import type * as http from 'http';
 import { createDecorator } from '../../../instantiation/common/instantiation.js';
 import { ILogService } from '../../../log/common/log.js';
+import { generateUuid } from '../../../../base/common/uuid.js';
+import type { IByokLmChatRequest, IByokLmChatResult, IByokLmInputItem } from '../../common/agentHostByokLm.js';
 import { IByokLmBridgeRegistry } from '../byokLmBridgeRegistry.js';
 import { parseProxyBearer } from '../claude/claudeProxyAuth.js';
 import {
@@ -21,6 +23,7 @@ import {
 	IResponsesRequest,
 	responsesErrorBody,
 	responsesRequestToBridge,
+	ResponsesStreamWriter,
 	ResponsesTranslationError,
 } from './byokResponsesTranslation.js';
 
@@ -222,9 +225,66 @@ export class ByokLmProxyService extends LoopbackProxyServer<ByokLmProxyState> im
 		};
 		res.on('close', onClose);
 
+		const streamId = body.stream === true && connection.onDidStream ? generateUuid() : undefined;
+		const request: IByokLmChatRequest = { ...bridgeRequest, chatId, ...(streamId ? { streamId } : {}) };
+		const writer = streamId ? new ResponsesStreamWriter() : undefined;
+		const streamSubscription = writer && connection.onDidStream
+			? connection.onDidStream(event => {
+				if (event.streamId === streamId && !res.writableEnded && !entry.ac.signal.aborted) {
+					if (!res.headersSent) {
+						res.writeHead(200, {
+							'Content-Type': 'text/event-stream',
+							'Cache-Control': 'no-cache',
+							'Connection': 'keep-alive',
+						});
+						for (const frame of writer.start(bridgeRequest.modelId)) {
+							res.write(frame);
+						}
+					}
+					for (const frame of writer.push(event.part)) {
+						res.write(frame);
+					}
+				}
+			})
+			: undefined;
 		try {
-			const result = await connection.chat({ ...bridgeRequest, chatId });
+			const first = await connection.chat(request);
 			if (entry.ac.signal.aborted || res.writableEnded) {
+				return;
+			}
+			const recovered = await this._recoverTruncatedToolCall(connection, request, first, entry);
+			if (recovered === undefined || entry.ac.signal.aborted || res.writableEnded) {
+				return;
+			}
+			const nudged = await this._recoverMissedToolCall(connection, request, recovered, entry);
+			if (nudged === undefined || entry.ac.signal.aborted || res.writableEnded) {
+				return;
+			}
+			const result = nudged;
+			if (writer) {
+				if (result.error) {
+					if (!res.headersSent) {
+						const userError = userFacingByokError(result.error);
+						this._writeJsonError(res, userError !== undefined ? 400 : 502, userError ?? result.error, userError !== undefined ? 'invalid_request_error' : 'api_error');
+					} else {
+						res.end();
+					}
+					return;
+				}
+				if (!res.headersSent) {
+					res.writeHead(200, {
+						'Content-Type': 'text/event-stream',
+						'Cache-Control': 'no-cache',
+						'Connection': 'keep-alive',
+					});
+					for (const frame of writer.start(bridgeRequest.modelId)) {
+						res.write(frame);
+					}
+				}
+				for (const frame of writer.finish(result, bridgeRequest.modelId)) {
+					res.write(frame);
+				}
+				res.end();
 				return;
 			}
 			if (result.error) {
@@ -261,9 +321,83 @@ export class ByokLmProxyService extends LoopbackProxyServer<ByokLmProxyState> im
 				try { res.end(); } catch { /* ignore */ }
 			}
 		} finally {
+			streamSubscription?.dispose();
 			res.removeListener('close', onClose);
 			runtime.inFlight.delete(entry);
 		}
+	}
+
+	/**
+	 * One follow-up when a tool call was cut off. Returns `undefined` when the
+	 * response has already been written, for example a user-facing budget error
+	 * from the follow-up.
+	 */
+	private async _recoverTruncatedToolCall(connection: { chat(request: IByokLmChatRequest): Promise<IByokLmChatResult> }, request: IByokLmChatRequest, result: IByokLmChatResult, entry: IProxyInFlight): Promise<IByokLmChatResult | undefined> {
+		const followUp = truncatedToolCallContinuation(request, result);
+		if (!followUp) {
+			return explainTruncatedToolCall(result);
+		}
+		this._logService.warn(`[${PROXY_USER_FACING_NAME}] Tool call was cut off; asking the model to continue in smaller calls`);
+		let retried: IByokLmChatResult;
+		try {
+			retried = await connection.chat(followUp);
+		} catch (err) {
+			if (entry.ac.signal.aborted) {
+				return undefined;
+			}
+			this._logService.warn(`[${PROXY_USER_FACING_NAME}] Continuation after a cut tool call failed: ${err instanceof Error ? err.message : String(err)}`);
+			return explainTruncatedToolCall(result);
+		}
+		if (entry.ac.signal.aborted) {
+			return undefined;
+		}
+		if (retried.error) {
+			const userError = userFacingByokError(retried.error);
+			if (userError !== undefined) {
+				this._writeJsonError(entry.res, 400, userError, 'invalid_request_error');
+				return undefined;
+			}
+			return explainTruncatedToolCall(result);
+		}
+		return retried.truncatedToolCall ? explainTruncatedToolCall(retried) : retried;
+	}
+
+	/**
+	 * One follow-up when the model printed a file instead of calling a tool.
+	 * A later text answer, including one after a tool result, is left as it is.
+	 * Returns `undefined` when the response has already been written.
+	 */
+	private async _recoverMissedToolCall(connection: { chat(request: IByokLmChatRequest): Promise<IByokLmChatResult> }, request: IByokLmChatRequest, result: IByokLmChatResult, entry: IProxyInFlight): Promise<IByokLmChatResult | undefined> {
+		const followUp = missedToolCallContinuation(request, result);
+		if (!followUp) {
+			return result;
+		}
+		this._logService.warn(`[${PROXY_USER_FACING_NAME}] Model printed a file instead of calling a tool; asking once for a tool call`);
+		let retried: IByokLmChatResult;
+		try {
+			retried = await connection.chat(followUp);
+		} catch (err) {
+			if (entry.ac.signal.aborted) {
+				return undefined;
+			}
+			this._logService.warn(`[${PROXY_USER_FACING_NAME}] Continuation after a printed file failed: ${err instanceof Error ? err.message : String(err)}`);
+			return result;
+		}
+		if (entry.ac.signal.aborted) {
+			return undefined;
+		}
+		if (retried.error) {
+			const userError = userFacingByokError(retried.error);
+			if (userError !== undefined) {
+				this._writeJsonError(entry.res, 400, userError, 'invalid_request_error');
+				return undefined;
+			}
+			return result;
+		}
+		if (retried.truncatedToolCall) {
+			return this._recoverTruncatedToolCall(connection, followUp, retried, entry);
+		}
+		return retried;
 	}
 
 	private _writeJsonError(res: http.ServerResponse, status: number, message: string, type = 'api_error'): void {
@@ -280,6 +414,141 @@ export class ByokLmProxyService extends LoopbackProxyServer<ByokLmProxyState> im
  * puts on errors meant for the user, such as the free daily limit.
  */
 const ARNI_USER_ERROR_PREFIX = '[arni-user-error] ';
+
+/** Told to the model once. The cut call itself is not included and is not executed. */
+export const TRUNCATED_TOOL_CALL_CONTINUATION = 'The previous tool call was cut off by the output limit and was not executed. Continue the same task with smaller tool calls. Write a large file in several steps instead of one call.';
+
+/** Told to the model once when it pasted a file into the chat instead of calling a tool. */
+export const MISSED_TOOL_CALL_CONTINUATION = 'You printed the file in the chat instead of calling a tool. That did not change the workspace. Call the file tool now and put the file contents in its arguments. Do not paste the file into the chat.';
+
+/** Shown when the model cannot be asked again, so the turn does not end in silence. */
+const TRUNCATED_TOOL_CALL_NOTICE = '\n\nОтвет оборвался: модель упёрлась в лимит длины, пока готовила действие, и оно не выполнено. Сделайте то же самое меньшими вызовами, например запишите файл в несколько шагов.';
+
+/**
+ * The request that asks the model to continue in smaller calls, or `undefined`
+ * when this result should be returned as it is.
+ */
+export function truncatedToolCallContinuation(request: IByokLmChatRequest, result: IByokLmChatResult): IByokLmChatRequest | undefined {
+	if (result.error || !result.truncatedToolCall || !request.tools?.length) {
+		return undefined;
+	}
+	return continueWithInstruction(request, result, TRUNCATED_TOOL_CALL_CONTINUATION);
+}
+
+const FILE_EDIT_TOOL = /(?:^|_)(?:create|write|edit|replace|apply)(?:_|[A-Z]).{0,24}(?:file|patch|string)|createFile|writeFile|editFile|replaceString|applyPatch|multiReplace|str_replace|search_replace/i;
+const FAKE_TOOL_MARKUP = /<(?:tool_call|invoke)\b|<function=/i;
+const HTML_DOCUMENT = /<!DOCTYPE\s+html[\s\S]{200,}<\/html>|<html[\s>][\s\S]{200,}<\/html>/i;
+const WRITE_INTENT = /save|create|write|store|\bfile\b|файл|сохрани|создай|запиши|сделай|напиши|edit|replace|patch|правь|измени|добавь/i;
+const MIN_DUMPED_FILE_LENGTH = 400;
+
+/**
+ * True when assistant text is a file the user asked for, or a simulated tool call.
+ * A short snippet in an explanation does not count.
+ */
+export function assistantDumpedFile(text: string, userText: string): boolean {
+	if (FAKE_TOOL_MARKUP.test(text)) {
+		return true;
+	}
+	if (!WRITE_INTENT.test(userText)) {
+		return false;
+	}
+	if (HTML_DOCUMENT.test(text)) {
+		return true;
+	}
+	for (const match of text.matchAll(/```([^\n`]*)\n([\s\S]*?)```/g)) {
+		const info = match[1];
+		const body = match[2].trim();
+		if (body.length >= MIN_DUMPED_FILE_LENGTH || (body.length >= 20 && /\.[A-Za-z][A-Za-z0-9]{0,7}\b/.test(info))) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * One request that tells the model to call a file tool, or `undefined` when the
+ * text answer should stand. A reply that follows a tool result is never nudged.
+ */
+export function missedToolCallContinuation(request: IByokLmChatRequest, result: IByokLmChatResult): IByokLmChatRequest | undefined {
+	if (result.error || result.truncatedToolCall || !request.tools?.some(tool => FILE_EDIT_TOOL.test(tool.name))) {
+		return undefined;
+	}
+	if (result.output.some(item => item.type === 'function_call' || item.type === 'custom_tool_call')) {
+		return undefined;
+	}
+	const userText = lastUserAsk(request.input);
+	if (userText === undefined) {
+		return undefined;
+	}
+	const assistantText = result.output
+		.filter(item => item.type === 'message')
+		.flatMap(item => item.content)
+		.map(part => part.type === 'text' ? part.text : '')
+		.join('');
+	if (!assistantDumpedFile(assistantText, userText)) {
+		return undefined;
+	}
+	return continueWithInstruction(request, result, MISSED_TOOL_CALL_CONTINUATION);
+}
+
+function continueWithInstruction(request: IByokLmChatRequest, result: IByokLmChatResult, instruction: string): IByokLmChatRequest {
+	const kept: IByokLmInputItem[] = [];
+	for (const item of result.output) {
+		if (item.type === 'message') {
+			kept.push({ type: 'message', role: 'assistant', content: item.content });
+		} else if (item.type === 'reasoning') {
+			kept.push(item);
+		}
+	}
+	const { previousResponseId: _ignored, ...rest } = request;
+	return {
+		...rest,
+		input: [
+			...request.input,
+			...kept,
+			{ type: 'message', role: 'user', content: [{ type: 'text', text: instruction }] },
+		],
+	};
+}
+
+/** The latest user message, unless this model call is answering a tool result. */
+function lastUserAsk(input: readonly IByokLmInputItem[]): string | undefined {
+	for (let i = input.length - 1; i >= 0; i--) {
+		const item = input[i];
+		if (item.type === 'reasoning') {
+			continue;
+		}
+		if (item.type === 'function_call_output' || item.type === 'custom_tool_call_output') {
+			return undefined;
+		}
+		if (item.type === 'message' && item.role === 'user') {
+			return item.content.map(part => part.type === 'text' ? part.text : '').join('');
+		}
+		if (item.type === 'message' && item.role === 'assistant' || item.type === 'function_call' || item.type === 'custom_tool_call') {
+			continue;
+		}
+		return undefined;
+	}
+	return undefined;
+}
+
+/** Drops cut tool calls and says, in the answer, that the action was not performed. */
+export function explainTruncatedToolCall(result: IByokLmChatResult): IByokLmChatResult {
+	if (!result.truncatedToolCall) {
+		return result;
+	}
+	const output = result.output.filter(item => item.type !== 'function_call' && item.type !== 'custom_tool_call');
+	const notice = TRUNCATED_TOOL_CALL_NOTICE.trim();
+	const last = output.at(-1);
+	if (last?.type === 'message') {
+		const text = last.content.map(part => part.type === 'text' ? part.text : '').join('');
+		output[output.length - 1] = { type: 'message', content: [{ type: 'text', text: text ? `${text}\n\n${notice}` : notice }] };
+	} else {
+		output.push({ type: 'message', content: [{ type: 'text', text: notice }] });
+	}
+	const { truncatedToolCall: _flag, ...rest } = result;
+	return { ...rest, output };
+}
 
 /**
  * The user-facing text of a marked BYOK error, or `undefined` for other errors.

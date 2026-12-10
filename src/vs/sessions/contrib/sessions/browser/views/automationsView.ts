@@ -1357,7 +1357,7 @@ async function confirmAndDeleteAutomation(
  */
 export class AutomationsCustomView extends AbstractCustomView {
 
-	readonly title: IObservable<string> = constObservable(localize('automationsTitle', "Автоматизации"));
+	readonly title: IObservable<string> = constObservable(localize('automationsTitle', "Запланировано"));
 	override readonly description: IObservable<string | undefined> = constObservable(
 		localize('automationsDescription', "Schedule agent sessions to run automatically on a cadence you choose."));
 

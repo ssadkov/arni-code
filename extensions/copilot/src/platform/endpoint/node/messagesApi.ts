@@ -1009,15 +1009,17 @@ export async function processNonStreamingResponseFromMessagesEndpoint(
 		}
 
 		// There are no incremental deltas here, so callback-only consumers need the whole response.
+		const outputTruncated = mapStopReason(parsed.stop_reason) === FinishedCompletionReason.Length && toolCalls.length > 0;
 		const delta: IResponseDelta = {
 			text: textContent,
-			...(toolCalls.length > 0 ? {
+			...(toolCalls.length > 0 && !outputTruncated ? {
 				copilotToolCalls: toolCalls.map(tc => ({
 					id: tc.id,
 					name: tc.name,
 					arguments: tc.arguments,
 				})),
 			} : {}),
+			...(outputTruncated ? { outputTruncated: true } : {}),
 		};
 		await finishCallback(textContent, 0, delta);
 
@@ -1345,6 +1347,10 @@ export class AnthropicMessagesProcessor {
 							clearedThinkingTurns: totalClearedThinkingTurns,
 						}
 					);
+				}
+				if (mapStopReason(this.stopReason) === FinishedCompletionReason.Length && (this.completedToolCalls.length > 0 || this.toolCallAccumulator.size > 0)) {
+					// The call was already streamed. The marker tells the caller to drop it.
+					onProgress({ text: '', outputTruncated: true });
 				}
 				if (this.stopReason === 'refusal') {
 					const category = this.stopDetails?.category ?? 'unknown';

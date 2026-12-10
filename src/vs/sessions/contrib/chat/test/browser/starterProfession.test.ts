@@ -30,7 +30,7 @@ suite('StarterProfession', () => {
 			upcastPartial<ISession>({ sessionId: 'draft', providerId: provider.id, resource: URI.parse('agent-host-copilotcli:/draft'), mode: selected }),
 			'programmer',
 			upcastPartial<IChatModeService>({ createModes: () => modes }),
-			upcastPartial<ISessionsProvidersService>({ getProvider: <T extends ISessionsProvider>() => provider as T }),
+			upcastPartial<ISessionsProvidersService>({ getProvider: <T extends ISessionsProvider>() => provider as unknown as T }),
 		);
 		assert.strictEqual(selected.get()?.id, mode.id);
 	});
