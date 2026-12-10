@@ -52,7 +52,7 @@ Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).regis
 			scope: ConfigurationScope.MACHINE,
 			tags: ['experimental', 'advanced'],
 			// allow-any-unicode-next-line
-			description: localize('chat.automations.enabled', "Включает функцию «Автоматизации»: запуск сессий агента по расписанию. Если отключено, пункт «Автоматизации» в боковой панели настроек, раздел «Автоматизации» в редакторе настроек и параметр автоматизации в композере новой сессии скрыты, а запланированные автоматизации не запускаются."),
+			description: localize('chat.automations.enabled', "Включает функцию «Запланировано»: запуск сессий агента по расписанию. Если отключено, пункт «Запланировано» в боковой панели настроек, раздел «Запланировано» в редакторе настроек и параметр задачи в композере новой сессии скрыты, а запланированные задачи не запускаются."),
 			included: true,
 			experiment: { mode: 'auto' },
 			agentHost: { key: AGENT_HOST_AUTOMATIONS_ENABLED_CONFIG_KEY },
@@ -64,7 +64,7 @@ Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).regis
 			scope: ConfigurationScope.MACHINE,
 			tags: ['experimental', 'advanced'],
 			// allow-any-unicode-next-line
-			description: localize('chat.automations.runTimeoutMinutes', "Максимальное число минут, которое может длиться запуск автоматизации, прежде чем он будет завершён. Не даёт одному зависшему запуску навсегда блокировать следующие."),
+			description: localize('chat.automations.runTimeoutMinutes', "Максимальное число минут, которое может длиться запуск задачи, прежде чем он будет завершён. Не даёт одному зависшему запуску навсегда блокировать следующие."),
 			included: true,
 			agentHost: { key: AGENT_HOST_AUTOMATION_RUN_TIMEOUT_MINUTES_CONFIG_KEY },
 		},
@@ -74,7 +74,7 @@ Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).regis
 			scope: ConfigurationScope.APPLICATION,
 			tags: ['experimental', 'advanced'],
 			// allow-any-unicode-next-line
-			description: localize('chat.automations.keepRunningInBackground', "Оставлять автоматизации после закрытия окна. В Windows Arni остаётся у часов и продолжает задачи по расписанию. Полный выход — через «Выйти» в меню этого значка."),
+			description: localize('chat.automations.keepRunningInBackground', "Оставлять задачи после закрытия окна. В Windows Arni остаётся у часов и продолжает задачи по расписанию. Полный выход — через «Выйти» в меню этого значка."),
 			included: true,
 		},
 	},

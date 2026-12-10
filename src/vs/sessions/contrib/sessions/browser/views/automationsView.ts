@@ -501,7 +501,7 @@ class AutomationCardsSection extends Disposable {
 		}
 		if (nameChanged) {
 			// allow-any-unicode-next-line
-			card.main.setAttribute('aria-label', localize('editAutomationNamed', "Изменить автоматизацию {0}", automation.name));
+			card.main.setAttribute('aria-label', localize('editAutomationNamed', "Изменить задачу {0}", automation.name));
 			// allow-any-unicode-next-line
 			card.actions.setAttribute('aria-label', localize('automationActions', "Действия для {0}", automation.name));
 			card.nameText.textContent = automation.name;
@@ -549,15 +549,15 @@ class AutomationCardsSection extends Disposable {
 			switch (dispatch.kind) {
 				case 'started':
 					// allow-any-unicode-next-line
-					status(localize('automationStartedStatus', "Запущена автоматизация {0}", automation.name));
+					status(localize('automationStartedStatus', "Запущена задача {0}", automation.name));
 					break;
 				case 'alreadyRunning':
 					// allow-any-unicode-next-line
-					status(localize('automationAlreadyRunningStatus', "Автоматизация {0} уже выполняется", automation.name));
+					status(localize('automationAlreadyRunningStatus', "Задача {0} уже выполняется", automation.name));
 					break;
 				case 'notStarted':
 					// allow-any-unicode-next-line
-					status(localize('automationNotStartedStatus', "Автоматизация {0} не запустилась", automation.name));
+					status(localize('automationNotStartedStatus', "Задача {0} не запустилась", automation.name));
 					break;
 			}
 			await operation.whenCompleted;
@@ -565,7 +565,7 @@ class AutomationCardsSection extends Disposable {
 			this.logService.error('[AutomationsCards] Failed to run automation', error);
 			await this.dialogService.error(
 				// allow-any-unicode-next-line
-				localize('automationRunActionFailed', "Не удалось запустить автоматизацию."),
+				localize('automationRunActionFailed', "Не удалось запустить задачу."),
 				getErrorMessage(error),
 			);
 		}
@@ -574,10 +574,10 @@ class AutomationCardsSection extends Disposable {
 	private renderEmptyState(): void {
 		const title = DOM.append(this.emptyContainer, $('h3.automations-cards-empty-title'));
 		// allow-any-unicode-next-line
-		title.textContent = localize('noAutomationsYet', "Пока нет автоматизаций");
+		title.textContent = localize('noAutomationsYet', "Пока нет задач");
 		const desc = DOM.append(this.emptyContainer, $('p.automations-cards-empty-description'));
 		// allow-any-unicode-next-line
-		desc.textContent = localize('noAutomationsDesc', "Создайте автоматизацию, чтобы запускать сессию агента с нужной периодичностью.");
+		desc.textContent = localize('noAutomationsDesc', "Создайте задачу, чтобы запускать сессию агента с нужной периодичностью.");
 
 		const createButton = this.emptyStateDisposables.add(new Button(this.emptyContainer, {
 			...defaultButtonStyles,
@@ -614,10 +614,10 @@ class AutomationCardsSection extends Disposable {
 		icon.setAttribute('aria-hidden', 'true');
 		const title = DOM.append(this.loadingContainer, $('h3.automations-cards-state-title'));
 		// allow-any-unicode-next-line
-		title.textContent = localize('loadingAutomations', "Загрузка автоматизаций...");
+		title.textContent = localize('loadingAutomations', "Загрузка задач...");
 		const description = DOM.append(this.loadingContainer, $('p.automations-cards-state-description'));
 		// allow-any-unicode-next-line
-		description.textContent = localize('loadingAutomationsDescription', "Можно создать новую автоматизацию, пока загружаются существующие.");
+		description.textContent = localize('loadingAutomationsDescription', "Можно создать новую задачу, пока загружаются существующие.");
 		return this.renderStateCreateButton(this.loadingContainer);
 	}
 
@@ -627,10 +627,10 @@ class AutomationCardsSection extends Disposable {
 		icon.setAttribute('aria-hidden', 'true');
 		const title = DOM.append(this.unavailableContainer, $('h3.automations-cards-state-title'));
 		// allow-any-unicode-next-line
-		title.textContent = localize('automationsUnavailable', "Некоторые автоматизации недоступны");
+		title.textContent = localize('automationsUnavailable', "Некоторые задачи недоступны");
 		const description = DOM.append(this.unavailableContainer, $('p.automations-cards-state-description'));
 		// allow-any-unicode-next-line
-		description.textContent = localize('automationsUnavailableDescription', "Один или несколько провайдеров отключены, выключены или не поддерживают автоматизации.");
+		description.textContent = localize('automationsUnavailableDescription', "Один или несколько провайдеров отключены, выключены или не поддерживают задачи.");
 		return this.renderStateCreateButton(this.unavailableContainer);
 	}
 
@@ -641,10 +641,10 @@ class AutomationCardsSection extends Disposable {
 		icon.setAttribute('aria-hidden', 'true');
 		const title = DOM.append(this.errorContainer, $('h3.automations-cards-state-title'));
 		// allow-any-unicode-next-line
-		title.textContent = localize('automationsLoadError', "Не удалось загрузить автоматизации");
+		title.textContent = localize('automationsLoadError', "Не удалось загрузить задачи");
 		const description = DOM.append(this.errorContainer, $('p.automations-cards-state-description'));
 		// allow-any-unicode-next-line
-		description.textContent = localize('automationsLoadErrorDescription', "Не удалось прочитать полный каталог автоматизаций.");
+		description.textContent = localize('automationsLoadErrorDescription', "Не удалось прочитать полный каталог задач.");
 		return this.renderStateCreateButton(this.errorContainer);
 	}
 
@@ -678,12 +678,12 @@ class AutomationCardsSection extends Disposable {
 		this.partialErrorIcon.style.display = isLoading ? 'none' : '';
 		this.partialStateMessage.textContent = isError
 			// allow-any-unicode-next-line
-			? localize('automationsPartialLoadError', "Некоторые автоматизации не удалось загрузить.")
+			? localize('automationsPartialLoadError', "Некоторые задачи не удалось загрузить.")
 			: catalogueState === 'unavailable'
 				// allow-any-unicode-next-line
-				? localize('automationsPartialUnavailable', "Некоторые автоматизации недоступны.")
+				? localize('automationsPartialUnavailable', "Некоторые задачи недоступны.")
 				// allow-any-unicode-next-line
-				: localize('automationsPartialLoading', "Загрузка дополнительных автоматизаций...");
+				: localize('automationsPartialLoading', "Загрузка дополнительных задач...");
 	}
 
 	private renderTemplateCard(container: HTMLElement, template: IAutomationTemplate): void {
@@ -739,12 +739,12 @@ class AutomationCardsSection extends Disposable {
 				this.focusPendingAutomation();
 			}
 			// allow-any-unicode-next-line
-			status(localize('automationCreatedStatus', "Создана автоматизация {0}", created.name));
+			status(localize('automationCreatedStatus', "Создана задача {0}", created.name));
 		} catch (err) {
 			this.logService.error('[AutomationsCards] Failed to create automation', err);
 			await this.dialogService.error(
 				// allow-any-unicode-next-line
-				localize('automationCreateFailed', "Не удалось создать автоматизацию."),
+				localize('automationCreateFailed', "Не удалось создать задачу."),
 				getErrorMessage(err),
 			);
 		}
@@ -808,17 +808,17 @@ class AutomationCardsSection extends Disposable {
 			if (updateResult.kind === 'conflict') {
 				throw new Error(updateResult.current
 					// allow-any-unicode-next-line
-					? localize('automationChangedDuringEdit', "Эта автоматизация изменилась, пока диалог был открыт. Откройте его снова, чтобы увидеть актуальные значения.")
+					? localize('automationChangedDuringEdit', "Эта задача изменилась, пока диалог был открыт. Откройте его снова, чтобы увидеть актуальные значения.")
 					// allow-any-unicode-next-line
-					: localize('automationDeletedDuringEdit', "Эта автоматизация была удалена, пока диалог был открыт."));
+					: localize('automationDeletedDuringEdit', "Эта задача была удалена, пока диалог был открыт."));
 			}
 			// allow-any-unicode-next-line
-			status(localize('automationUpdatedStatus', "Обновлена автоматизация {0}", automation.name));
+			status(localize('automationUpdatedStatus', "Обновлена задача {0}", automation.name));
 		} catch (err) {
 			this.logService.error('[AutomationsCards] Failed to update automation', err);
 			await this.dialogService.error(
 				// allow-any-unicode-next-line
-				localize('automationUpdateFailed', "Не удалось обновить автоматизацию."),
+				localize('automationUpdateFailed', "Не удалось обновить задачу."),
 				getErrorMessage(err),
 			);
 		}
@@ -843,7 +843,7 @@ class AutomationCardsSection extends Disposable {
 	private throwIfDisabled(): void {
 		if (!this.isEnabled()) {
 			// allow-any-unicode-next-line
-			throw new Error(localize('automationsDisabledBeforeSave', "Автоматизации были отключены до сохранения изменения."));
+			throw new Error(localize('automationsDisabledBeforeSave', "Запланированные задачи были отключены до сохранения изменения."));
 		}
 	}
 }
@@ -1207,7 +1207,7 @@ class AutomationHistorySection extends Disposable {
 			this.logService.error('[AutomationsCards] Failed to open automation run', error);
 			await this.dialogService.error(
 				// allow-any-unicode-next-line
-				localize('automationRunOpenFailed', "Не удалось открыть запуск автоматизации."),
+				localize('automationRunOpenFailed', "Не удалось открыть запуск задачи."),
 				getErrorMessage(error),
 			);
 		}
@@ -1223,7 +1223,7 @@ class AutomationHistorySection extends Disposable {
 			this.logService.error('[AutomationsCards] Failed to stop automation run session', error);
 			await this.dialogService.error(
 				// allow-any-unicode-next-line
-				localize('automationRunSessionStopFailed', "Не удалось остановить сессию запуска автоматизации."),
+				localize('automationRunSessionStopFailed', "Не удалось остановить сессию запуска задачи."),
 				getErrorMessage(error),
 			);
 		}
@@ -1264,7 +1264,7 @@ class AutomationHistorySection extends Disposable {
 			this.logService.error('[AutomationsCards] Failed to mark automation runs read', error);
 			await this.dialogService.error(
 				// allow-any-unicode-next-line
-				localize('automationMarkAllReadFailed', "Не удалось отметить запуски автоматизаций как прочитанные."),
+				localize('automationMarkAllReadFailed', "Не удалось отметить запуски задач как прочитанные."),
 				getErrorMessage(error),
 			);
 		} finally {
@@ -1373,7 +1373,7 @@ function getErrorMessage(error: unknown): string {
 async function showAutomationsDisabled(dialogService: IDialogService): Promise<void> {
 	await dialogService.info(
 		// allow-any-unicode-next-line
-		localize('automationsDisabledTitle', "Автоматизации отключены."),
+		localize('automationsDisabledTitle', "Запланированные задачи отключены."),
 		// allow-any-unicode-next-line
 		localize('automationsDisabledDetail', "Включите «{0}», чтобы вносить изменения.", CHAT_AUTOMATIONS_ENABLED_SETTING),
 	);
@@ -1396,9 +1396,9 @@ async function confirmAndDeleteAutomation(
 	}
 	const confirmed = await dialogService.confirm({
 		// allow-any-unicode-next-line
-		message: localize('confirmDeleteAutomation', "Удалить автоматизацию «{0}»?", automation.name),
+		message: localize('confirmDeleteAutomation', "Удалить задачу «{0}»?", automation.name),
 		// allow-any-unicode-next-line
-		detail: localize('confirmDeleteDetail', "Автоматизация и история её запусков будут удалены безвозвратно."),
+		detail: localize('confirmDeleteDetail', "Задача и история её запусков будут удалены безвозвратно."),
 		// allow-any-unicode-next-line
 		primaryButton: localize('delete', "Удалить"),
 	});
@@ -1413,16 +1413,16 @@ async function confirmAndDeleteAutomation(
 		await automationService.deleteAutomation(automation.id, () => {
 			if (!isEnabled()) {
 				// allow-any-unicode-next-line
-				throw new Error(localize('automationsDisabledBeforeDelete', "Автоматизации были отключены до удаления автоматизации."));
+				throw new Error(localize('automationsDisabledBeforeDelete', "Запланированные задачи были отключены до удаления задачи."));
 			}
 		});
 		// allow-any-unicode-next-line
-		status(localize('automationDeletedStatus', "Удалена автоматизация {0}", automation.name));
+		status(localize('automationDeletedStatus', "Удалена задача {0}", automation.name));
 	} catch (error) {
 		logService.error('[AutomationsCards] Failed to delete automation', error);
 		await dialogService.error(
 			// allow-any-unicode-next-line
-			localize('automationDeleteFailed', "Не удалось удалить автоматизацию."),
+			localize('automationDeleteFailed', "Не удалось удалить задачу."),
 			getErrorMessage(error),
 		);
 	}
@@ -1665,14 +1665,14 @@ registerAction2(class NewAutomationAction extends Action2 {
 			await automationService.createAutomation(result.value, () => {
 				if (!isEnabled()) {
 					// allow-any-unicode-next-line
-					throw new Error(localize('automationsDisabledBeforeSave', "Автоматизации были отключены до сохранения изменения."));
+					throw new Error(localize('automationsDisabledBeforeSave', "Запланированные задачи были отключены до сохранения изменения."));
 				}
 			});
 		} catch (err) {
 			logService.error('[Automations] Failed to create automation', err);
 			await dialogService.error(
 				// allow-any-unicode-next-line
-				localize('automationCreateFailed', "Не удалось создать автоматизацию."),
+				localize('automationCreateFailed', "Не удалось создать задачу."),
 				getErrorMessage(err),
 			);
 		}
@@ -1730,16 +1730,16 @@ registerAction2(class DuplicateAutomationAction extends Action2 {
 			const duplicate = await automationService.createAutomation(result.value, () => {
 				if (!isEnabled()) {
 					// allow-any-unicode-next-line
-					throw new Error(localize('automationsDisabledBeforeDuplicate', "Автоматизации были отключены до сохранения копии."));
+					throw new Error(localize('automationsDisabledBeforeDuplicate', "Запланированные задачи были отключены до сохранения копии."));
 				}
 			});
 			// allow-any-unicode-next-line
-			status(localize('automationDuplicatedStatus', "Создана копия автоматизации {0}", duplicate.name));
+			status(localize('automationDuplicatedStatus', "Создана копия задачи {0}", duplicate.name));
 		} catch (error) {
 			logService.error('[Automations] Failed to duplicate automation', error);
 			await dialogService.error(
 				// allow-any-unicode-next-line
-				localize('automationDuplicateFailed', "Не удалось дублировать автоматизацию."),
+				localize('automationDuplicateFailed', "Не удалось дублировать задачу."),
 				getErrorMessage(error),
 			);
 		}
@@ -1796,23 +1796,23 @@ registerAction2(class DisableAutomationAction extends Action2 {
 			const result = await automationService.updateAutomationIfUnchanged(automation.id, { enabled: false }, automation, () => {
 				if (!isEnabled()) {
 					// allow-any-unicode-next-line
-					throw new Error(localize('automationsDisabledBeforeDisable', "Автоматизации были отключены до обновления автоматизации."));
+					throw new Error(localize('automationsDisabledBeforeDisable', "Запланированные задачи были отключены до обновления задачи."));
 				}
 			});
 			if (result.kind === 'conflict') {
 				throw new Error(result.current
 					// allow-any-unicode-next-line
-					? localize('automationChangedDuringDisable', "Автоматизация изменилась до отключения. Попробуйте ещё раз.")
+					? localize('automationChangedDuringDisable', "Задача изменилась до отключения. Попробуйте ещё раз.")
 					// allow-any-unicode-next-line
-					: localize('automationDeletedDuringDisable', "Автоматизация была удалена до отключения."));
+					: localize('automationDeletedDuringDisable', "Задача была удалена до отключения."));
 			}
 			// allow-any-unicode-next-line
-			status(localize('automationDisabledStatus', "Отключена автоматизация {0}", automation.name));
+			status(localize('automationDisabledStatus', "Отключена задача {0}", automation.name));
 		} catch (error) {
 			logService.error('[Automations] Failed to disable automation', error);
 			await dialogService.error(
 				// allow-any-unicode-next-line
-				localize('automationDisableFailed', "Не удалось отключить автоматизацию."),
+				localize('automationDisableFailed', "Не удалось отключить задачу."),
 				getErrorMessage(error),
 			);
 		}

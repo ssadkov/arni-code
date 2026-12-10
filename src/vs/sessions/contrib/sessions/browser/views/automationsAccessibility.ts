@@ -31,19 +31,19 @@ class AutomationsCustomViewAccessibilityHelp implements IAccessibleViewImplement
 		const templatesVisible = automationService.automations.get().length === 0;
 		const content = [
 			// allow-any-unicode-next-line
-			localize('automationsCustomView.help.overview', "Вы в представлении «Автоматизации». Сначала идут карточки доступных автоматизаций, затем история запусков. Сообщения о загрузке, недоступности и ошибках означают, что каталог может быть неполным."),
+			localize('automationsCustomView.help.overview', "Вы в представлении «Запланировано». Сначала идут карточки доступных задач, затем история запусков. Сообщения о загрузке, недоступности и ошибках означают, что каталог может быть неполным."),
 			...(templatesVisible ? [
 				// allow-any-unicode-next-line
-				localize('automationsCustomView.help.templates', "Доступны стартовые шаблоны. Перейдите Tab к шаблону и нажмите Enter или Пробел, чтобы открыть диалог новой автоматизации с редактируемыми названием, промптом и расписанием."),
+				localize('automationsCustomView.help.templates', "Доступны стартовые шаблоны. Перейдите Tab к шаблону и нажмите Enter или Пробел, чтобы открыть диалог новой задачи с редактируемыми названием, промптом и расписанием."),
 			] : []),
 			// allow-any-unicode-next-line
-			localize('automationsCustomView.help.cards', "Для сохранённых автоматизаций перейдите Tab к элементу «Изменить» и кнопкам действий карточки. Стрелки влево и вправо переключают «Запустить сейчас» и «Удалить». Enter или Пробел активируют элемент. «Изменить» или щелчок по другой части карточки открывают диалог автоматизации. Откройте контекстное меню карточки{0} (например, Shift+F10). «Дублировать» открывает заполненный диалог новой автоматизации, «Отключить» останавливает запуски по расписанию, а «Удалить» запрашивает подтверждение. «Запустить сейчас» сразу запускает сессию.", '<keybinding:editor.action.showContextMenu>'),
+			localize('automationsCustomView.help.cards', "Для сохранённых задач перейдите Tab к элементу «Изменить» и кнопкам действий карточки. Стрелки влево и вправо переключают «Запустить сейчас» и «Удалить». Enter или Пробел активируют элемент. «Изменить» или щелчок по другой части карточки открывают диалог задачи. Откройте контекстное меню карточки{0} (например, Shift+F10). «Дублировать» открывает заполненный диалог новой задачи, «Отключить» останавливает запуски по расписанию, а «Удалить» запрашивает подтверждение. «Запустить сейчас» сразу запускает сессию.", '<keybinding:editor.action.showContextMenu>'),
 			// allow-any-unicode-next-line
-			localize('automationsCustomView.help.history', "История запусков сгруппирована по дате. Пока запуск ждёт сессию, в лёгкой строке показываются имя автоматизации и описание «Выполняется...». Когда сессия доступна, стрелки вверх и вниз перемещают по списку сессий, Enter открывает её, а Tab ведёт к «Остановить», настроенному действию архивации или «Отметить как выполненное», либо к «Удалить», если доступно. Контекстное меню строки, например через Shift+F10, позволяет переименовать, изменить состояние активности или прочтения либо удалить. «Удалить» безвозвратно удаляет сессию и убирает её из истории запусков после подтверждения."),
+			localize('automationsCustomView.help.history', "История запусков сгруппирована по дате. Пока запуск ждёт сессию, в лёгкой строке показываются имя задачи и описание «Выполняется...». Когда сессия доступна, стрелки вверх и вниз перемещают по списку сессий, Enter открывает её, а Tab ведёт к «Остановить», настроенному действию архивации или «Отметить как выполненное», либо к «Удалить», если доступно. Контекстное меню строки, например через Shift+F10, позволяет переименовать, изменить состояние активности или прочтения либо удалить. «Удалить» безвозвратно удаляет сессию и убирает её из истории запусков после подтверждения."),
 			// allow-any-unicode-next-line
 			localize('automationsCustomView.help.read', "Завершённые и неудачные запуски, которые ещё не открывали, объявляются как непрочитанные. «Отметить все как прочитанные» снимает непрочитанность со всех доступных запусков."),
 			// allow-any-unicode-next-line
-			localize('automationsCustomView.help.accessibleView', "Используйте «Открыть доступное представление», чтобы прочитать текущие автоматизации и историю запусков текстом."),
+			localize('automationsCustomView.help.accessibleView', "Используйте «Открыть доступное представление», чтобы прочитать текущие задачи и историю запусков текстом."),
 		].join('\n');
 		return new AccessibleContentProvider(
 			AccessibleViewProviderId.Automations,
@@ -101,13 +101,13 @@ export function buildAutomationsAccessibleContent(automations: readonly IAutomat
 	if (automations.length > 0) {
 		if (catalogueState === 'loading') {
 			// allow-any-unicode-next-line
-			lines.push(localize('automationsAccessibleView.partialLoading', "Загружаются дополнительные автоматизации."));
+			lines.push(localize('automationsAccessibleView.partialLoading', "Загружаются дополнительные задачи."));
 		} else if (catalogueState === 'unavailable') {
 			// allow-any-unicode-next-line
-			lines.push(localize('automationsAccessibleView.partialUnavailable', "Некоторые автоматизации недоступны."));
+			lines.push(localize('automationsAccessibleView.partialUnavailable', "Некоторые задачи недоступны."));
 		} else if (catalogueState === 'error') {
 			// allow-any-unicode-next-line
-			lines.push(localize('automationsAccessibleView.partialLoadError', "Некоторые автоматизации не удалось загрузить."));
+			lines.push(localize('automationsAccessibleView.partialLoadError', "Некоторые задачи не удалось загрузить."));
 		}
 		for (const automation of automations) {
 			lines.push('');
@@ -123,16 +123,16 @@ export function buildAutomationsAccessibleContent(automations: readonly IAutomat
 		}
 	} else if (catalogueState === 'loading') {
 		// allow-any-unicode-next-line
-		lines.push(localize('automationsAccessibleView.loading', "Загрузка автоматизаций."));
+		lines.push(localize('automationsAccessibleView.loading', "Загрузка задач."));
 	} else if (catalogueState === 'unavailable') {
 		// allow-any-unicode-next-line
-		lines.push(localize('automationsAccessibleView.unavailable', "Некоторые автоматизации недоступны. Один или несколько провайдеров отключены, выключены или не поддерживают автоматизации."));
+		lines.push(localize('automationsAccessibleView.unavailable', "Некоторые задачи недоступны. Один или несколько провайдеров отключены, выключены или не поддерживают задачи."));
 	} else if (catalogueState === 'error') {
 		// allow-any-unicode-next-line
-		lines.push(localize('automationsAccessibleView.loadError', "Не удалось загрузить автоматизации."));
+		lines.push(localize('automationsAccessibleView.loadError', "Не удалось загрузить задачи."));
 	} else {
 		// allow-any-unicode-next-line
-		lines.push(localize('automationsAccessibleView.empty', "Нет автоматизаций."));
+		lines.push(localize('automationsAccessibleView.empty', "Нет задач."));
 	}
 	if (automations.length === 0) {
 		lines.push('');
@@ -157,7 +157,7 @@ export function buildAutomationsAccessibleContent(automations: readonly IAutomat
 				// allow-any-unicode-next-line
 				"{0}, {1}, запущено {2}",
 				// allow-any-unicode-next-line
-				automationNames.get(run.automationId) ?? localize('automationsAccessibleView.unknown', "Неизвестная автоматизация"),
+				automationNames.get(run.automationId) ?? localize('automationsAccessibleView.unknown', "Неизвестная задача"),
 				formatRunStatus(run),
 				new Date(run.startedAt).toLocaleString(),
 			));

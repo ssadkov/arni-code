@@ -135,7 +135,7 @@ export class AutomationDialogService implements IAutomationDialogService {
 
 		const title = isEdit
 			// allow-any-unicode-next-line
-			? localize('automation.dialog.editTitle', "Изменить автоматизацию")
+			? localize('automation.dialog.editTitle', "Изменить задачу")
 			// allow-any-unicode-next-line
 			: localize('automation.dialog.createTitle', "Новая задача");
 
@@ -146,7 +146,7 @@ export class AutomationDialogService implements IAutomationDialogService {
 		// allow-any-unicode-next-line
 		const savingButtonLabel = localize('automation.dialog.saving', "Сохранение…");
 		// allow-any-unicode-next-line
-		const captureErrorMessage = localize('automation.dialog.captureError', "Автоматизация не сохранена: не удалось получить конфигурацию сессии. Проверьте подключение провайдера и повторите попытку.");
+		const captureErrorMessage = localize('automation.dialog.captureError', "Задача не сохранена: не удалось получить конфигурацию сессии. Проверьте подключение провайдера и повторите попытку.");
 
 		const buildResult = (sessionConfigurationCapture: Exclude<AutomationSessionConfigurationCapture, { readonly kind: 'failed' }>): IAutomationDialogResult | undefined => {
 			const schedule: IAutomationSchedule = {
@@ -312,7 +312,7 @@ export class AutomationDialogService implements IAutomationDialogService {
 					const description = DOM.append(container, $('.automation-description'));
 					description.textContent = isEdit
 						// allow-any-unicode-next-line
-						? localize('automation.dialog.editDescription', "Обновите расписание, промпт или цель запуска этой автоматизации.")
+						? localize('automation.dialog.editDescription', "Обновите расписание, промпт или цель запуска этой задачи.")
 						// allow-any-unicode-next-line
 						: localize('automation.dialog.createDescription', "Задайте промпт, который будет выполняться по расписанию для выбранной цели.");
 

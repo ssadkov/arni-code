@@ -69,7 +69,7 @@ suite('Automation target guidance', () => {
 			retainedUnavailableProvider: getAutomationTargetHint({ ...localTarget, providerId: 'unavailable' }, [local]),
 		}, {
 			// allow-any-unicode-next-line
-			unselected: 'Выберите рабочую область или «Без папки», чтобы увидеть, какие агенты могут запускать эту автоматизацию.',
+			unselected: 'Выберите рабочую область или «Без папки», чтобы увидеть, какие агенты могут запускать эту задачу.',
 			cloud: undefined,
 			local: undefined,
 			quickChat: undefined,
