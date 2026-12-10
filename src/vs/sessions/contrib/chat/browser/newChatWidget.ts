@@ -545,6 +545,11 @@ export class NewChatWidget extends Disposable {
 		firstScreenHint.textContent = localize('agentFirst.hint', "Напишите, что сделать. Агент создаст и поправит файлы в этой папке.");
 		const firstScreenChip = dom.append(firstScreenCopy, dom.$('span.agent-first-model-chip'));
 		firstScreenChip.textContent = localize('agentFirst.modelChip', "Модель Nemotron — бесплатная, иногда отвечает до минуты");
+		// The note describes Nemotron only, so it shows only while Nemotron is the selected model.
+		this._register(autorun(reader => {
+			const model = this._newChatInput.selectedModelState.read(reader).currentModel;
+			firstScreenChip.hidden = !model || !/nemotron/i.test(`${model.identifier} ${model.metadata.name}`);
+		}));
 		const updateFirstScreenCopy = () => {
 			const hasFolder = !!this._workspacePicker.selectedFolderUri;
 			firstScreenCopy.classList.toggle('hidden', !hasFolder);

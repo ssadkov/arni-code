@@ -37,7 +37,7 @@ Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).regis
 			default: true,
 			scope: ConfigurationScope.APPLICATION,
 			// allow-any-unicode-next-line
-			description: localize('chat.automations.keepRunningInBackground', "Оставлять автоматизации после закрытия окна. В Windows Arni остаётся у часов и продолжает задачи по расписанию. Полный выход — через «Выйти» в меню этого значка."),
+			description: localize('chat.automations.keepRunningInBackground', "Оставлять задачи после закрытия окна. В Windows Arni остаётся у часов и продолжает задачи по расписанию. Полный выход — через «Выйти» в меню этого значка."),
 		},
 	},
 });
@@ -156,7 +156,7 @@ export class AutomationsTrayMainService extends Disposable implements IAutomatio
 				this.tray.displayBalloon({
 					title: 'Arni',
 					// allow-any-unicode-next-line
-					content: 'Arni продолжает выполнять автоматизации. Откройте его из значка рядом с часами.',
+					content: 'Arni продолжает выполнять задачи. Откройте его из значка рядом с часами.',
 				});
 			} catch {
 				// Balloon is best-effort on some Windows configurations.
