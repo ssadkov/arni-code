@@ -1,152 +1,185 @@
 <!doctype html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ArniCode — опишите идею, получите проект</title>
-<meta name="description" content="ArniCode — редактор кода с ИИ-агентом на русском языке. Опишите идею словами, агент создаст файлы и проверит результат. Бесплатно для Windows.">
-<meta property="og:title" content="ArniCode — опишите идею, получите проект">
-<meta property="og:description" content="Редактор кода с ИИ-агентом на русском. Вход через Яндекс или VK.">
-<meta property="og:image" content="https://code.arnion.ru/logo-og.png">
-<link rel="icon" type="image/png" href="favicon.png?v=brand2">
-<link rel="stylesheet" href="style.css?v=brand3">
-<!-- Yandex.Metrika counter -->
-<script type="text/javascript">
-	(function(m,e,t,r,i,k,a){
-		m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
-		m[i].l=1*new Date();
-		for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}
-		k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)
-	})(window, document,'script','https://mc.yandex.ru/metrika/tag.js?id=113339266', 'ym');
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Arni — ИИ-чат и редактор с агентом</title>
+  <meta name="description" content="Общайтесь с ИИ в браузере, работайте с файлами на компьютере и создавайте проекты в Arni Code.">
+  <link rel="canonical" href="https://code.arnion.ru/">
 
-	ym(113339266, 'init', {ssr:true, webvisor:true, clickmap:true, ecommerce:"dataLayer", referrer: document.referrer, url: location.href, accurateTrackBounce:true, trackLinks:true});
+  <link rel="icon" href="./assetsarni-mark.png" type="image/png">
+  <link rel="stylesheet" href="./assetssite.css">
+  <!-- Yandex.Metrika counter -->
+<script type="text/javascript">
+  (function(m,e,t,r,i,k,a){
+    m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
+    m[i].l=1*new Date();
+    for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}
+    k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)
+  })(window, document,'script','https://mc.yandex.ru/metrika/tag.js?id=113339266', 'ym');
+  ym(113339266, 'init', {ssr:true, webvisor:true, clickmap:true, ecommerce:"dataLayer", referrer: document.referrer, url: location.href, accurateTrackBounce:true, trackLinks:true});
 </script>
 <noscript><div><img src="https://mc.yandex.ru/watch/113339266" style="position:absolute; left:-9999px;" alt="" /></div></noscript>
 <!-- /Yandex.Metrika counter -->
 </head>
 <body>
-
-<div class="wrap">
-	<header class="top">
-		<a class="brand" href="#"><img src="logo-wordmark.png?v=brand2" width="2098" height="750" alt="ArniCode"></a>
-		<nav class="links">
-			<a href="#how">Как это работает</a>
-			<a href="#pricing">Тарифы</a>
-			<a href="#install">Установка</a>
-			<a href="#faq">Вопросы</a>
-			<a href="https://github.com/ssadkov/arni-code">GitHub</a>
-		</nav>
-	</header>
-
-	<div class="hero">
-		<div>
-			<h1>Опишите идею — <span>агент соберёт проект</span></h1>
-			<p class="lead">ArniCode — редактор кода с ИИ-агентом на русском языке. Вам не нужно уметь программировать: напишите, что хотите получить, и агент создаст файлы и проверит, что всё работает.</p>
-			<div class="cta">
-				<a class="btn" href="https://github.com/ssadkov/arni-code/releases/latest/download/ArniCodeSetup.exe">Скачать для Windows</a>
-				<a class="btn ghost" href="https://github.com/ssadkov/arni-code/releases/latest/download/ArniCode-win32-x64.zip">Portable (zip)</a>
-			</div>
-			<p class="note">Бесплатно. Вход через Яндекс ID или VK. Portable-версия работает без установки — распакуйте архив и запустите.</p>
-		</div>
-
-		<div class="mock">
-			<div class="bar"><i></i><i></i><i></i></div>
-			<img class="shot" src="home.png" width="850" height="430" alt="Стартовый экран ArniCode: поле для описания идеи и готовые идеи — игра, лендинг, портфолио">
-		</div>
-	</div>
-</div>
-
-<section id="how" class="soft">
-	<div class="wrap">
-		<h2>Три шага от идеи до результата</h2>
-		<p class="section-lead">Без настройки окружения и без знания языков программирования.</p>
-		<div class="grid3">
-			<div class="card"><div class="step-num">1</div><h3>Опишите</h3><p>Напишите на русском, что нужно: сайт, калькулятор, бот, небольшую игру.</p></div>
-			<div class="card"><div class="step-num">2</div><h3>Агент работает</h3><p>Arni создаёт файлы проекта прямо в вашей папке и показывает, что делает.</p></div>
-			<div class="card"><div class="step-num">3</div><h3>Проверьте и доработайте</h3><p>Откройте результат, попросите изменить — и агент внесёт правки.</p></div>
-		</div>
-	</div>
-</section>
-
-<section>
-	<div class="wrap">
-		<h2>Чем ArniCode отличается</h2>
-		<p class="section-lead">Привычный редактор VS Code внутри, но первый экран сделан для тех, кто раньше не писал код.</p>
-		<div class="grid3">
-			<div class="card"><h3>По-русски</h3><p>Интерфейс агента и подсказки на русском языке с первого запуска.</p></div>
-			<div class="card"><h3>Простой вход</h3><p>Войдите через Яндекс ID или VK. Карта и регистрация на зарубежных сервисах не нужны.</p></div>
-			<div class="card"><h3>Настоящий редактор</h3><p>Основа — Code-OSS. Когда захотите разобраться в коде, всё уже под рукой. Исходники открыты.</p></div>
-		</div>
-	</div>
-</section>
-
-<section id="pricing" class="soft">
-	<div class="wrap">
-		<h2>Тарифы</h2>
-		<p class="section-lead">Редактор работает всегда. Ограничен только ИИ-агент.</p>
-		<div class="grid2">
-			<div class="card">
-				<h3>Бесплатный</h3>
-				<div class="price">0 ₽</div>
-				<ul>
-					<li>Полный редактор без ограничений</li>
-					<li>Агент на бесплатных моделях</li>
-					<li>Есть дневной лимит запросов; когда он закончится, агент вернётся на следующий день</li>
-				</ul>
-				<a class="btn" href="https://github.com/ssadkov/arni-code/releases/latest/download/ArniCodeSetup.exe">Скачать</a>
-			</div>
-			<div class="card">
-				<h3>Pro</h3>
-				<div class="price">Скоро</div>
-				<ul>
-					<li>Более быстрые и сильные модели</li>
-					<li>Больше запросов в день</li>
-					<li>Цена пока не определена</li>
-				</ul>
-				<a class="btn ghost" href="https://api.arnion.ru/waitlist">Записаться в лист ожидания</a>
-			</div>
-		</div>
-	</div>
-</section>
-
-<section id="install">
-	<div class="wrap">
-		<h2>Установка на Windows</h2>
-		<p class="section-lead">Установщик пока не подписан сертификатом, поэтому Windows может показать предупреждение. Это ожидаемо.</p>
-		<div class="grid3">
-			<div class="card"><div class="step-num">1</div><h3>Скачайте</h3><p>Нажмите «Скачать для Windows» — загрузится установщик ArniCodeSetup.exe (около 230 МБ).</p></div>
-			<div class="card"><div class="step-num">2</div><h3>Запустите</h3><p>Если появилось «Windows защитила ваш компьютер», нажмите «Подробнее», затем «Выполнить в любом случае».</p></div>
-			<div class="card"><div class="step-num">3</div><h3>Войдите</h3><p>Откройте ArniCode и войдите через Яндекс ID или VK.</p></div>
-		</div>
-	</div>
-</section>
-
-<section id="faq" class="soft">
-	<div class="wrap">
-		<h2>Вопросы</h2>
-		<details><summary>Нужно ли уметь программировать?</summary><p>Нет. Первый экран рассчитан на тех, кто никогда не писал код: вы описываете задачу словами.</p></details>
-		<details><summary>Какие модели использует агент?</summary><p>В бесплатном тарифе — бесплатные модели через OpenRouter. Список может меняться, поэтому мы не привязываем страницу к конкретной модели.</p></details>
-		<details><summary>Что происходит с моими файлами?</summary><p>Проект создаётся в папке на вашем компьютере. Текст запросов и нужный для ответа контекст отправляется через наш сервер к провайдеру модели.</p></details>
-		<details><summary>Чем это отличается от VS Code?</summary><p>ArniCode построен на открытом Code-OSS, но с русским интерфейсом, простым стартовым экраном и встроенным агентом.</p></details>
-		<details><summary>Когда будут macOS и Linux?</summary><p>Пока сроков нет. Сейчас доступна только версия для Windows.</p></details>
-	</div>
-</section>
-
-<div class="band">
-	<h2>Попробуйте на своей идее</h2>
-	<p>Установка занимает пару минут.</p>
-	<div class="cta">
-		<a class="btn" href="https://github.com/ssadkov/arni-code/releases/latest/download/ArniCodeSetup.exe">Скачать для Windows</a>
-		<a class="btn ghost" href="https://github.com/ssadkov/arni-code/releases/latest/download/ArniCode-win32-x64.zip">Portable (zip)</a>
-	</div>
-</div>
-
-<footer>
-	<div class="wrap">
-		<span>© 2026 ArniCode</span>
-		<span><a href="https://github.com/ssadkov/arni-code">GitHub</a> · <a href="https://github.com/ssadkov/arni-code/issues/new">Сообщить о проблеме</a></span>
-	</div>
-</footer>
-
+  <a class="skip-link" href="#main">К содержанию</a>
+  <div class="masthead">
+    <header class="shell topbar">
+      <a class="brand" href="./index.html"><img src="./assetsarni-mark.png" alt="" width="34" height="34"><span>Arni</span></a>
+      <nav class="section-nav" aria-label="Основная навигация">
+        <a href="#products">Продукты</a>
+        <a href="#pricing">Тарифы</a>
+        <a href="#download">Скачать</a>
+        <a href="#team">Команда</a>
+      </nav>
+      <div class="topbar-actions">
+        
+        <a class="sign-in" href="https://chat.arnion.kz/">Войти / регистрация <span aria-hidden="true">↗</span></a>
+      </div>
+    </header>
+  </div>
+  <main id="main">
+  <div class="masthead">
+    <div class="shell hero">
+      <div class="hero-copy">
+        <h1>От вопроса к готовому <em>проекту.</em></h1>
+        <p>Задавайте вопросы в Arni, работайте с файлами на компьютере и создавайте проекты с агентом в Arni Code.</p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="https://chat.arnion.kz/">Открыть чат <span aria-hidden="true">↗</span></a>
+          <a class="button button-quiet" href="#download">Скачать приложения <span aria-hidden="true">↓</span></a>
+        </div>
+      </div>
+      <figure class="product-figure">
+        <div class="app-window">
+          <div class="app-title"><img src="./assetsarni-mark.png" alt="" width="20" height="20"> Arni Code</div>
+          <img class="app-shot" src="./assetsarni-code-start.png" width="850" height="430" alt="Стартовый экран Arni Code с полем для описания проекта и шаблонами">
+        </div>
+        <figcaption>Стартовый экран Arni Code</figcaption>
+      </figure>
+    </div>
+  </div>
+  <section class="section shell" id="products">
+    <h2>Выберите, где работать</h2>
+    <div class="products">
+        <article class="product">
+          <p class="eyebrow">В браузере</p>
+          <h3>Arni Chat</h3>
+          <p>Задавайте вопросы, разбирайтесь в темах и работайте над текстами прямо в браузере.</p>
+          <a class="text-link" href="https://chat.arnion.kz/">Открыть чат <span aria-hidden="true">↗</span></a>
+        </article>
+        <article class="product">
+          <p class="eyebrow">Лёгкое приложение для Windows</p>
+          <h3>Arni</h3>
+          <p>Общайтесь с ИИ и работайте с файлами в папке проекта. Есть версии для 32- и 64-битной Windows.</p>
+          <a class="text-link" href="#arni-download">Скачать Arni <span aria-hidden="true">↓</span></a>
+        </article>
+        <article class="product">
+          <p class="eyebrow">Редактор для Windows и macOS</p>
+          <h3>Arni Code</h3>
+          <p>Откройте проект в редакторе и поручите агенту создать или изменить файлы. Проверяйте результат там же.</p>
+          <a class="text-link" href="#code-download">Скачать Arni Code <span aria-hidden="true">↓</span></a>
+        </article>
+    </div>
+    <div class="model-access">
+      <h3>Доступ к топовым моделям ИИ</h3>
+      <p>Оплата в рублях.</p>
+    </div>
+  </section>
+  <section class="section shell pricing-section" id="pricing">
+    <h2>Тарифы</h2>
+    <p class="section-intro">Сначала зарегистрируйтесь. Оплату платных планов открываем в кабинете после входа.</p>
+    <div class="pricing-grid">
+        <article class="pricing-card">
+          <div>
+            <h3>Бесплатный</h3>
+            <p class="pricing-blurb">Начните без оплаты</p>
+          </div>
+          <p class="pricing-price">Бесплатно</p>
+          <ul class="pricing-features"><li>Чат в браузере, Arni и Arni Code</li><li>Бесплатные модели с дневным лимитом</li><li>Регистрация через Яндекс, VK или Google</li></ul>
+          <a class="button button-quiet" href="https://chat.arnion.kz/">Зарегистрироваться <span aria-hidden="true">↗</span></a>
+        </article>
+        <article class="pricing-card featured">
+          <div>
+            <h3>Arni</h3>
+            <p class="pricing-blurb">Для личной работы каждый день</p>
+          </div>
+          <p class="pricing-price">990 ₽<small>в месяц</small><small class="pricing-year">9 990 ₽ в год</small></p>
+          <ul class="pricing-features"><li>990 ₽ в месяц или 9 990 ₽ в год</li><li>Платные модели после регистрации и оплаты</li><li>Сначала регистрация, оплата — в кабинете</li></ul>
+          <a class="button button-primary" href="https://chat.arnion.kz/">Зарегистрироваться <span aria-hidden="true">↗</span></a>
+        </article>
+        <article class="pricing-card">
+          <div>
+            <h3>Arni Pro</h3>
+            <p class="pricing-blurb">Больше запаса на активную работу</p>
+          </div>
+          <p class="pricing-price">2 990 ₽<small>в месяц</small><small class="pricing-year">29 900 ₽ в год</small></p>
+          <ul class="pricing-features"><li>2 990 ₽ в месяц или 29 900 ₽ в год</li><li>Тот же вход через кабинет после регистрации</li><li>Оплата в рублях; на KZ — ориентир в тенге</li></ul>
+          <a class="button button-quiet" href="https://chat.arnion.kz/">Зарегистрироваться <span aria-hidden="true">↗</span></a>
+        </article>
+        <article class="pricing-card">
+          <div>
+            <h3>Корпоративный</h3>
+            <p class="pricing-blurb">Для команды в одной компании</p>
+          </div>
+          <p class="pricing-price">от 2 990 ₽<small>за место / месяц</small></p>
+          <ul class="pricing-features"><li>От 2 990 ₽ за 1 место в месяц</li><li>Минимум 3 места в компании</li><li>Подключение после регистрации — напишите в поддержку</li></ul>
+          <a class="button button-quiet" href="https://chat.arnion.kz/">Зарегистрироваться <span aria-hidden="true">↗</span></a>
+        </article>
+    </div>
+  </section>
+  <section class="section download-section" id="download">
+    <div class="shell">
+      <h2>Скачать для компьютера</h2>
+      <p class="section-intro">Выберите приложение и установщик для своей системы.</p>
+      <div class="download-list">
+        <article class="download-row" id="arni-download">
+          <div><h3>Arni</h3><p>Для Windows 7 SP1 и новее. Требуется .NET Framework 4.8.</p></div>
+          <div class="download-actions">
+            <a class="download-link" href="https://github.com/ssadkov/arni-lite/releases/download/v0.1.10/ArniSetup-0.1.10-x64.exe">Windows x64 <span aria-hidden="true">↓</span></a>
+            <a class="download-link" href="https://github.com/ssadkov/arni-lite/releases/download/v0.1.10/ArniSetup-0.1.10-x86.exe">Windows x86 <span aria-hidden="true">↓</span></a>
+            <a class="text-link release-link" href="https://github.com/ssadkov/arni-lite/releases/latest">Релизы на GitHub <span aria-hidden="true">↗</span></a>
+          </div>
+        </article>
+        <article class="download-row" id="code-download">
+          <div><h3>Arni Code</h3><p>Установщик для 64-битной Windows. Выберите сборку по процессору вашего Mac.</p></div>
+          <div class="download-actions">
+            <a class="download-link" href="https://github.com/ssadkov/arni-code/releases/download/v1.0.30/ArniCodeSetup.exe">Windows x64 <span aria-hidden="true">↓</span></a>
+            <a class="download-link" href="https://github.com/ssadkov/arni-code/releases/download/v1.0.30/ArniCode-darwin-arm64.dmg">macOS · Apple Silicon <span aria-hidden="true">↓</span></a>
+            <a class="download-link" href="https://github.com/ssadkov/arni-code/releases/download/v1.0.30/ArniCode-darwin-x64.dmg">macOS · Intel <span aria-hidden="true">↓</span></a>
+            <a class="text-link release-link" href="https://github.com/ssadkov/arni-code/releases/latest">Релизы на GitHub <span aria-hidden="true">↗</span></a>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+  <section class="section shell team-section" id="team">
+    <div>
+      <h2>Кто делает Arni</h2>
+      <div class="team-preview">
+        <div class="team-preview-person">
+          <img class="portrait" src="./assetssergei-sadkov.jpg" width="56" height="56" alt="" loading="lazy">
+          <div><h3>Сергей Садков</h3><p>Создал и продал AutoOffice, у которого было более 200 000 пользователей.</p></div>
+        </div>
+        <div class="team-preview-person">
+          <img class="portrait" src="./assetskonstantin-sheremetev.png" width="56" height="56" alt="" loading="lazy">
+          <div><h3>Константин Шереметьев</h3><p>Кандидат технических наук, разработчик и преподаватель программирования.</p></div>
+        </div>
+      </div>
+      <a class="text-link" href="./team/index.html">Подробнее о команде <span aria-hidden="true">↗</span></a>
+    </div>
+    <div class="team-contact">
+      <h3>Поддержка</h3>
+      <a class="text-link" href="mailto:zakaz@arnion.ru">zakaz@arnion.ru <span aria-hidden="true">↗</span></a>
+      <a class="text-link" href="tel:+74957246058">+7 (495) 724-60-58</a>
+    </div>
+  </section>
+  </main>
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <p>ООО «Арнион Центр» · Россия<br><span>ИНН 7717719120</span></p>
+      <a class="text-link" href="./contacts/index.html">Контакты и реквизиты <span aria-hidden="true">↗</span></a>
+    </div>
+  </footer>
 </body>
 </html>
