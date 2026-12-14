@@ -3406,6 +3406,11 @@ export class CopilotAgentSession extends Disposable {
 		}
 	}
 
+	/** Whether this session's launch configuration includes the MCP server customization. */
+	hasMcpServerCustomization(id: string): boolean {
+		return this._mcpCustomizations.serverNameForCustomizationId(id) !== undefined;
+	}
+
 	async startMcpServer(id: string): Promise<void> {
 		const serverName = this._mcpCustomizations.serverNameForCustomizationId(id);
 		if (!serverName) {

@@ -9806,6 +9806,7 @@ suite('CopilotAgent', () => {
 				const mcpCalls: string[] = [];
 				setDefaultSessionStub(agent, AgentSession.id(session), {
 					topLevelMcpCustomizations: () => [],
+					hasMcpServerCustomization: () => true,
 					startMcpServer: async (id: string) => { mcpCalls.push(`start:${id}`); },
 					stopMcpServer: async (id: string) => { mcpCalls.push(`stop:${id}`); },
 					handleMcpRequest: async (serverName: string, method: string) => `${serverName}/${method}`,

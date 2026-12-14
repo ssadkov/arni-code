@@ -1676,7 +1676,38 @@ export class CopilotAgent extends Disposable implements IAgent {
 	}
 
 	async startMcpServer(session: URI, id: string): Promise<void> {
-		await this._findSessionChat(session)?.startMcpServer(id);
+		const entry = this._findSessionChat(session);
+		if (!entry) {
+			return;
+		}
+		// A server added after the session launched is unknown to the SDK
+		// session until it is relaunched, which otherwise only happens on the
+		// next message. Relaunch an idle session now so the server starts.
+		const chat = !entry.hasMcpServerCustomization(id) && !entry.hasActiveTurn ? this._findSessionChatUri(session) : undefined;
+		if (chat) {
+			await this._refreshSessionConfiguration(chat, session);
+			return;
+		}
+		await entry.startMcpServer(id);
+	}
+
+	/** Relaunches a chat's live SDK session so it picks up the current plugins and MCP servers. */
+	private async _refreshSessionConfiguration(chat: URI, session: URI): Promise<void> {
+		const context = this._resolveChatContext(chat, session);
+		await this._queueChat(context.configurationId, context.sequencerKey, 'refreshSessionConfiguration', async () => {
+			const current = this._resolveChatContext(chat, session);
+			const entry = current.target ?? await this._ensureResolvedChatSession(current);
+			if (!entry || entry.hasActiveTurn) {
+				return;
+			}
+			this._logService.info(`[Copilot:${current.configurationId}] MCP server added after launch; refreshing session`);
+			await this._destroyLiveSession(entry, true);
+			if (entry.sessionId === current.configurationId) {
+				await this._resumeSession(current.configurationId, current.chat);
+			} else {
+				await this._ensureResolvedChatSession(current);
+			}
+		});
 	}
 
 	async stopMcpServer(session: URI, id: string): Promise<void> {
