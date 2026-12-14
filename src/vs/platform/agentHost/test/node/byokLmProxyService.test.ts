@@ -38,14 +38,14 @@ suite('ByokLmProxyService', () => {
 
 	async function withProxy(
 		chat: (request: IByokLmChatRequest) => Promise<IByokLmChatResult>,
-		run: (handle: IByokLmProxyHandle) => Promise<void>,
+		run: (handle: IByokLmProxyHandle, service: ByokLmProxyService) => Promise<void>,
 	): Promise<void> {
 		const registry = new ByokLmBridgeRegistry();
 		const registration = registry.register('client-1', servingConnection(chat));
 		const service = new ByokLmProxyService(new NullLogService(), registry);
 		const handle = await service.start();
 		try {
-			await run(handle);
+			await run(handle, service);
 		} finally {
 			handle.dispose();
 			registration.dispose();
@@ -458,6 +458,53 @@ suite('ByokLmProxyService', () => {
 			regNonServing.dispose();
 			service.dispose();
 		}
+	});
+
+	test('answers tool searches itself when MCP tools exceed the deferral threshold', async () => {
+		const builtinTools = [{ type: 'function', name: 'view', description: 'View a file', parameters: { type: 'object' } }];
+		const tildaTools = Array.from({ length: 80 }, (_, index) => ({ type: 'function', name: `tilda-store_tool_${index}`, description: 'Edit a store item', parameters: { type: 'object' } }));
+		tildaTools.push({ type: 'function', name: 'tilda-get_projects', description: 'List the Tilda projects of the user', parameters: { type: 'object' } });
+		const captured: IByokLmChatRequest[] = [];
+		let body: { output: Array<{ type: string; name?: string }>; usage?: { input_tokens?: number } } | undefined;
+
+		await withProxy(
+			async request => {
+				captured.push(request);
+				if (captured.length === 1) {
+					return {
+						output: [{ type: 'function_call', callId: 'call_search', name: 'search_tools', argumentsJson: JSON.stringify({ query: 'tilda projects list' }) }],
+						usage: { inputTokens: 100, outputTokens: 10 },
+					};
+				}
+				return {
+					output: [{ type: 'function_call', callId: 'call_projects', name: 'tilda-get_projects', argumentsJson: '{}' }],
+					usage: { inputTokens: 200, outputTokens: 20 },
+				};
+			},
+			async (handle, service) => {
+				service.setSessionMcpServers(sessionId, ['tilda']);
+				const response = await fetch(responsesUrl(handle, 'acme'), {
+					method: 'POST',
+					headers: authHeaders(handle),
+					body: JSON.stringify({ model: 'deepseek-flash', input: [{ type: 'message', role: 'user', content: [{ type: 'input_text', text: 'list my projects' }] }], tools: [...builtinTools, ...tildaTools] }),
+				});
+				body = await response.json() as typeof body;
+			},
+		);
+
+		assert.deepStrictEqual({
+			toolCounts: captured.map(request => request.tools?.length),
+			secondRequestTools: captured[1].tools?.map(tool => tool.name).slice(0, 3),
+			replayedSearch: captured[1].input.slice(1).map(item => item.type === 'function_call_output' ? { type: item.type, output: String(item.output).split('\n')[0] } : { type: item.type }),
+			output: body?.output.map(item => ({ type: item.type, name: item.name })),
+			inputTokens: body?.usage?.input_tokens,
+		}, {
+			toolCounts: [2, 3],
+			secondRequestTools: ['view', 'tilda-get_projects', 'search_tools'],
+			replayedSearch: [{ type: 'function_call' }, { type: 'function_call_output', output: 'Loaded 1 tool(s); you can call them now:' }],
+			output: [{ type: 'function_call', name: 'tilda-get_projects' }],
+			inputTokens: 300,
+		});
 	});
 
 	test('rebinds with a fresh nonce after every handle is disposed', async () => {

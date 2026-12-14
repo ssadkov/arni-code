@@ -589,6 +589,7 @@ export async function resolveByokSessionConfig(
 		} } : {}),
 	}));
 	logService.info(`[Copilot:${sessionId}] Wired ${models.length} BYOK model(s) across ${providers.length} provider(s) via loopback proxy ${handle.baseUrl}`);
+	logService.info(`[Copilot:${sessionId}] BYOK prompt budgets: ${byokModels.map(m => `${getByokLmSelectionModelId(m)}=${m.maxPromptTokens ?? '?'}`).join(', ')}`);
 	return { providers, models };
 }
 
@@ -982,6 +983,12 @@ export class CopilotSessionLauncher implements ICopilotSessionLauncher {
 		] : undefined;
 		const disabledMcpServers = disabledMcpServersSessionOption(plugins, plan.disabledRootMcpServers, additionalDisabledMcpServers);
 		const mcpServers = plan.isEphemeral ? {} : { ...toSdkMcpServersFromConfigMap(plan.snapshot.mcpServers), ...toSdkMcpServers(explicitMcpServers) };
+		// The BYOK proxy defers these servers' tools behind tool search when a
+		// request carries too many tools for the provider.
+		this._byokLmProxyService.setSessionMcpServers(plan.sessionId, [
+			...Object.keys(mcpServers),
+			...plugins.flatMap(plugin => plugin.mcpServers.map(server => server.name)),
+		]);
 		if (this._logService.getLevel() <= LogLevel.Trace) {
 			// Guarded: a `replace`-mode prompt's content can be multiple KB, so only
 			// serialize it when trace output is actually emitted.

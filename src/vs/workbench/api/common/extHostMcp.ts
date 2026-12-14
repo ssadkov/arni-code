@@ -365,6 +365,10 @@ export class McpHTTPHandle extends Disposable {
 	private readonly _abortCtrl = new AbortController();
 	private _authMetadata?: AuthMetadata;
 	private _didSendClose = false;
+	/** JSON-RPC id of the in-flight `initialize` request, until its response arrives. */
+	private _pendingInitializeId?: string | number;
+	/** Protocol version the server agreed to in its `initialize` response. */
+	private _protocolVersion?: string;
 
 	constructor(
 		private readonly _id: number,
@@ -383,6 +387,7 @@ export class McpHTTPHandle extends Disposable {
 	}
 
 	async send(message: string) {
+		this._observeOutgoingMessage(message);
 		try {
 			if (this._mode.value === HttpMode.Unknown) {
 				await this._requestSequencer.queue(() => this._send(message));
@@ -408,11 +413,65 @@ export class McpHTTPHandle extends Disposable {
 		this._proxy.$onDidChangeState(this._id, { state: McpConnectionState.Kind.Stopped });
 	}
 
+	/**
+	 * Remembers the id of an outgoing `initialize` request so that the
+	 * negotiated protocol version can be read from its response.
+	 */
+	private _observeOutgoingMessage(message: string) {
+		if (this._protocolVersion !== undefined || !message.includes('"initialize"')) {
+			return;
+		}
+		try {
+			const parsed = JSON.parse(message) as { method?: unknown; id?: unknown };
+			if (parsed.method === 'initialize' && (typeof parsed.id === 'string' || typeof parsed.id === 'number')) {
+				this._pendingInitializeId = parsed.id;
+			}
+		} catch {
+			// not a single JSON-RPC message
+		}
+	}
+
+	/**
+	 * Forwards a server message to the main thread, first capturing the
+	 * protocol version from the `initialize` response.
+	 */
+	private _receiveMessage(data: string) {
+		if (this._pendingInitializeId !== undefined) {
+			try {
+				const parsed = JSON.parse(data) as { id?: unknown; result?: { protocolVersion?: unknown } };
+				if (parsed.id === this._pendingInitializeId) {
+					this._pendingInitializeId = undefined;
+					if (typeof parsed.result?.protocolVersion === 'string') {
+						this._protocolVersion = parsed.result.protocolVersion;
+					}
+				}
+			} catch {
+				// not JSON, nothing to capture
+			}
+		}
+		this._proxy.$onDidReceiveMessage(this._id, data);
+	}
+
+	/**
+	 * Adds the `MCP-Protocol-Version` header that the spec requires on every
+	 * request after initialization. A header the user configured wins.
+	 */
+	private _addProtocolVersionHeader(headers: Record<string, string>) {
+		if (this._protocolVersion === undefined) {
+			return;
+		}
+		if (Object.keys(headers).some(name => name.toLowerCase() === 'mcp-protocol-version')) {
+			return;
+		}
+		headers['MCP-Protocol-Version'] = this._protocolVersion;
+	}
+
 	private async _closeSession(sessionId: string) {
 		const headers: Record<string, string> = {
 			...Object.fromEntries(this._launch.headers),
 			'Mcp-Session-Id': sessionId,
 		};
+		this._addProtocolVersionHeader(headers);
 
 		try {
 			await this._addAuthHeader(headers, { errorOnUserInteraction: true });
@@ -456,6 +515,7 @@ export class McpHTTPHandle extends Disposable {
 		if (sessionId) {
 			headers['Mcp-Session-Id'] = sessionId;
 		}
+		this._addProtocolVersionHeader(headers);
 		await this._addAuthHeader(headers);
 
 		const res = await this._fetchWithAuthRetry(
@@ -528,7 +588,7 @@ export class McpHTTPHandle extends Disposable {
 		if (contentType.startsWith('text/event-stream')) {
 			const parser = new SSEParser(event => {
 				if (event.type === 'message') {
-					this._proxy.$onDidReceiveMessage(this._id, event.data);
+					this._receiveMessage(event.data);
 				} else if (event.type === 'endpoint') {
 					// An SSE server that didn't correctly return a 4xx status when we POSTed
 					this._log(LogLevel.Warning, `Received SSE endpoint from a POST to ${this._launch.uri}, will fall back to legacy SSE`);
@@ -543,11 +603,11 @@ export class McpHTTPHandle extends Disposable {
 				this._log(LogLevel.Warning, `Error reading SSE stream: ${stringifyError(err)}`);
 			}
 		} else if (contentType.startsWith('application/json')) {
-			this._proxy.$onDidReceiveMessage(this._id, await res.text());
+			this._receiveMessage(await res.text());
 		} else {
 			const responseBody = await res.text();
 			if (isJSON(responseBody)) { // try to read as JSON even if the server didn't set the content type
-				this._proxy.$onDidReceiveMessage(this._id, responseBody);
+				this._receiveMessage(responseBody);
 			} else {
 				this._log(LogLevel.Warning, `Unexpected ${res.status} response for request: ${responseBody}`);
 			}
@@ -576,6 +636,7 @@ export class McpHTTPHandle extends Disposable {
 					...Object.fromEntries(this._launch.headers),
 					'Accept': 'text/event-stream',
 				};
+				this._addProtocolVersionHeader(headers);
 				await this._addAuthHeader(headers);
 
 				if (this._mode.value === HttpMode.Http && this._mode.sessionId !== undefined) {
@@ -614,7 +675,7 @@ export class McpHTTPHandle extends Disposable {
 					canReconnectAt = Date.now() + event.retry;
 				}
 				if (event.type === 'message' && event.data) {
-					this._proxy.$onDidReceiveMessage(this._id, event.data);
+					this._receiveMessage(event.data);
 				}
 				if (event.id) {
 					lastEventId = event.id;
@@ -662,7 +723,7 @@ export class McpHTTPHandle extends Disposable {
 
 		const parser = new SSEParser(event => {
 			if (event.type === 'message') {
-				this._proxy.$onDidReceiveMessage(this._id, event.data);
+				this._receiveMessage(event.data);
 			} else if (event.type === 'endpoint') {
 				postEndpoint.complete(new URL(event.data, this._launch.uri.toString(true)).toString());
 			}

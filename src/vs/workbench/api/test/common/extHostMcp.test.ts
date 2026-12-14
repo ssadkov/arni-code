@@ -5,8 +5,11 @@
 
 import * as assert from 'assert';
 import * as sinon from 'sinon';
-import { LogLevel } from '../../../../platform/log/common/log.js';
-import { createAuthMetadata, CommonResponse, IAuthMetadata } from '../../common/extHostMcp.js';
+import { LogLevel, NullLogService } from '../../../../platform/log/common/log.js';
+import { createAuthMetadata, CommonRequestInit, CommonResponse, IAuthMetadata, McpHTTPHandle } from '../../common/extHostMcp.js';
+import { URI } from '../../../../base/common/uri.js';
+import { McpServerTransportType } from '../../../contrib/mcp/common/mcpTypes.js';
+import { MainThreadMcpShape } from '../../common/extHost.protocol.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../base/test/common/utils.js';
 
 // Test constants to avoid magic strings
@@ -732,5 +735,47 @@ suite('ExtHostMcp', () => {
 			assert.strictEqual(typeof result, 'boolean');
 		});
 	});
-});
 
+	suite('McpHTTPHandle', () => {
+
+		/** Records the headers of every POST and answers like a streamable HTTP server. */
+		class RecordingHttpHandle extends McpHTTPHandle {
+			readonly posts: Record<string, string>[] = [];
+
+			protected override async _fetchInternal(_url: string, init?: CommonRequestInit): Promise<CommonResponse> {
+				if (init?.method !== 'POST') {
+					return new Response(null, { status: 405 }) as CommonResponse;
+				}
+				this.posts.push({ ...init.headers });
+				const message = JSON.parse(new TextDecoder().decode(init.body)) as { id: number; method: string };
+				const result = message.method === 'initialize' ? { protocolVersion: '2025-06-18', capabilities: {} } : { tools: [] };
+				return new Response(JSON.stringify({ jsonrpc: '2.0', id: message.id, result }), { status: 200, headers: { 'Content-Type': 'application/json' } }) as CommonResponse;
+			}
+		}
+
+		const proxy = {
+			$onDidChangeState: () => { },
+			$onDidPublishLog: () => { },
+			$onDidReceiveMessage: () => { },
+		} as unknown as MainThreadMcpShape;
+
+		async function protocolHeadersSent(headers: [string, string][]): Promise<(string | undefined)[]> {
+			const handle = new RecordingHttpHandle(1, { type: McpServerTransportType.HTTP, uri: URI.parse('https://example.com/mcp'), headers }, proxy, new NullLogService());
+			try {
+				await handle.send(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } }));
+				await handle.send(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }));
+				return handle.posts.map(posted => Object.entries(posted).find(([name]) => name.toLowerCase() === 'mcp-protocol-version')?.[1]);
+			} finally {
+				handle.dispose();
+			}
+		}
+
+		test('sends the negotiated protocol version on requests after initialize', async () => {
+			assert.deepStrictEqual(await protocolHeadersSent([]), [undefined, '2025-06-18']);
+		});
+
+		test('keeps a protocol version header the user configured', async () => {
+			assert.deepStrictEqual(await protocolHeadersSent([['mcp-protocol-version', '2025-03-26']]), ['2025-03-26', '2025-03-26']);
+		});
+	});
+});

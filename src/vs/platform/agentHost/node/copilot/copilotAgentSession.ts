@@ -79,7 +79,7 @@ import { getEditFilePaths, getInvocationMessage, getPastTenseMessage, getPermiss
 import { FileEditTracker } from '../shared/fileEditTracker.js';
 import { ICopilotApiService, type IRestrictedTelemetryContext } from '../shared/copilotApiService.js';
 import type { IAgentHostRestrictedTelemetryContext } from '../agentHostRestrictedTelemetry.js';
-import { buildChatErrorInfoFromCopilotSdkFields } from './copilotSdkChatError.js';
+import { buildChatErrorInfoFromCopilotSdkFields, type ICopilotSdkChatErrorFields } from './copilotSdkChatError.js';
 import { McpCustomizationController, type ISdkMcpServer } from '../shared/mcpCustomizationController.js';
 import { getSdkMcpServerEnablement, resolveCustomizationEnablement, targetForMcpServer } from '../shared/customizationEnablementGate.js';
 import { appendSdkToolResultContent, mapSessionEvents } from './mapSessionEvents.js';
@@ -963,6 +963,8 @@ export class CopilotAgentSession extends Disposable {
 	 * an LLM turn precedes that turn's `tool_use` events.
 	 */
 	private _lastSeenModelId: string | undefined;
+	/** Root turn in which the SDK refused to send a request because static context exceeded the model's budget. */
+	private _staticContextBlockedTurnId: string | undefined;
 	/**
 	 * Latest session-wide nano-AIU total reported by the SDK's usage metrics
 	 * (`rpc.usage.getMetrics`), which is authoritative for what the session as a
@@ -3406,6 +3408,29 @@ export class CopilotAgentSession extends Disposable {
 		}
 	}
 
+	/**
+	 * The SDK reports a request it refused to send because tool definitions and
+	 * system messages exceed the model's context budget only as a warning followed
+	 * by a generic "No response was returned" error. Replace that error with one
+	 * that tells the user what to change.
+	 */
+	private _explainStaticContextBlock(data: ICopilotSdkChatErrorFields, parentToolCallId: string | undefined): ICopilotSdkChatErrorFields {
+		const blocked = !parentToolCallId && data.errorType === 'query' && !!this._turnId && this._staticContextBlockedTurnId === this._turnId;
+		this._staticContextBlockedTurnId = undefined;
+		if (!blocked) {
+			return data;
+		}
+		return {
+			...data,
+			message: localize('copilot.staticContextBlocked', "The selected model's context window is too small for the tools of the connected MCP servers. Choose a model with a larger context window, or turn off MCP servers you don't need in this session."),
+		};
+	}
+
+	/** Whether this session's launch configuration includes the MCP server customization. */
+	hasMcpServerCustomization(id: string): boolean {
+		return this._mcpCustomizations.serverNameForCustomizationId(id) !== undefined;
+	}
+
 	async startMcpServer(id: string): Promise<void> {
 		const serverName = this._mcpCustomizations.serverNameForCustomizationId(id);
 		if (!serverName) {
@@ -5523,7 +5548,7 @@ export class CopilotAgentSession extends Disposable {
 				type: ActionType.ChatError,
 				turnId: this._turnId,
 				duration: turn?.duration ?? 0,
-				part: createErrorResponsePart(buildChatErrorInfoFromCopilotSdkFields(e.data)),
+				part: createErrorResponsePart(buildChatErrorInfoFromCopilotSdkFields(this._explainStaticContextBlock(e.data, parentToolCallId))),
 			}, parentToolCallId);
 			if (!parentToolCallId) {
 				this._clearActiveTurn();
@@ -6438,6 +6463,9 @@ export class CopilotAgentSession extends Disposable {
 
 		this._register(wrapper.onSessionWarning(e => {
 			this._logService.warn(`[Copilot:${sessionId}] ${e.data.message}`, new OtelData({ warningType: e.data.warningType }));
+			if (!e.agentId && e.data.warningType === 'compaction_static_context_blocked' && this._turnId) {
+				this._staticContextBlockedTurnId = this._turnId;
+			}
 		}));
 
 		this._register(wrapper.onSessionModelChange(e => {

@@ -1,0 +1,11 @@
+{
+  "client_id": "https://code.arnion.ru/oauth/client-metadata.json",
+  "client_name": "Arni Code",
+  "client_uri": "https://code.arnion.ru/",
+  "logo_uri": "https://code.arnion.ru/assets/arni-mark.png",
+  "application_type": "native",
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none",
+  "redirect_uris": ["http://127.0.0.1:33418/"]
+}

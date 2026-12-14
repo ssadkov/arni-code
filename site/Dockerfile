@@ -5,6 +5,7 @@ COPY index.html /usr/share/nginx/html/
 COPY assets /usr/share/nginx/html/assets/
 COPY contacts /usr/share/nginx/html/contacts/
 COPY team /usr/share/nginx/html/team/
+COPY oauth /usr/share/nginx/html/oauth/
 
 EXPOSE 80
 
