@@ -36,6 +36,7 @@
     "nodejsArtifactFeed": "",
     "electronArtifactFeed": "",
     "urlProtocol": "arni-code",
+    "authClientIdMetadataUrl": "https://code.arnion.ru/oauth/client-metadata.json",
     "agentsTelemetryAppName": "arni-agents",
     "webviewContentExternalBaseUrlTemplate": "",
     "extensionsGallery": {

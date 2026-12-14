@@ -6,6 +6,7 @@
 import type * as http from 'http';
 import { createDecorator } from '../../../instantiation/common/instantiation.js';
 import { ILogService } from '../../../log/common/log.js';
+import type { IByokLmBridgeConnection, IByokLmChatRequest, IByokLmChatResult, IByokLmInputItem } from '../../common/agentHostByokLm.js';
 import { IByokLmBridgeRegistry } from '../byokLmBridgeRegistry.js';
 import { parseProxyBearer } from '../claude/claudeProxyAuth.js';
 import {
@@ -23,6 +24,17 @@ import {
 	responsesRequestToBridge,
 	ResponsesTranslationError,
 } from './byokResponsesTranslation.js';
+import {
+	addByokUsage,
+	BYOK_MAX_TOOL_SEARCH_ROUNDS,
+	ByokLoadedToolsStore,
+	ByokToolCatalogStore,
+	formatToolSearchResult,
+	isToolSearchCall,
+	outputItemToInput,
+	planByokToolSearch,
+	searchDeferredTools,
+} from './byokToolSearch.js';
 
 // #region Public types
 
@@ -58,6 +70,12 @@ export interface IByokLmProxyService {
 
 	/** Start the proxy (if not already running) and return a refcounted handle. */
 	start(): Promise<IByokLmProxyHandle>;
+
+	/**
+	 * Records the MCP server names of a session, so the proxy can tell that
+	 * session's MCP tools apart and defer them behind tool search.
+	 */
+	setSessionMcpServers(sessionId: string, serverNames: readonly string[]): void;
 
 	/**
 	 * Force-close the proxy regardless of refcount and abort in-flight
@@ -96,6 +114,10 @@ export class ByokLmProxyService extends LoopbackProxyServer<ByokLmProxyState> im
 
 	declare readonly _serviceBrand: undefined;
 
+	private readonly _sessionMcpServers = new Map<string, readonly string[]>();
+	private readonly _loadedTools = new ByokLoadedToolsStore();
+	private readonly _toolCatalogs = new ByokToolCatalogStore();
+
 	constructor(
 		@ILogService logService: ILogService,
 		@IByokLmBridgeRegistry private readonly _bridgeRegistry: IByokLmBridgeRegistry,
@@ -124,6 +146,14 @@ export class ByokLmProxyService extends LoopbackProxyServer<ByokLmProxyState> im
 				release();
 			},
 		};
+	}
+
+	setSessionMcpServers(sessionId: string, serverNames: readonly string[]): void {
+		this._sessionMcpServers.delete(sessionId);
+		this._sessionMcpServers.set(sessionId, [...serverNames]);
+		while (this._sessionMcpServers.size > 200) {
+			this._sessionMcpServers.delete(this._sessionMcpServers.keys().next().value!);
+		}
 	}
 
 	/** Emit the base's fallback failure using the OpenAI error envelope. */
@@ -223,7 +253,7 @@ export class ByokLmProxyService extends LoopbackProxyServer<ByokLmProxyState> im
 		res.on('close', onClose);
 
 		try {
-			const result = await connection.chat({ ...bridgeRequest, chatId });
+			const result = await this._chatWithToolSearch(connection, { ...bridgeRequest, chatId }, chatId);
 			if (entry.ac.signal.aborted || res.writableEnded) {
 				return;
 			}
@@ -266,6 +296,50 @@ export class ByokLmProxyService extends LoopbackProxyServer<ByokLmProxyState> im
 		}
 	}
 
+	/**
+	 * Sends a request to the renderer, hiding MCP tools behind tool search when
+	 * there are too many. Searches the model makes are answered here and the
+	 * request is repeated with the found tools, so the runtime only sees the
+	 * final answer.
+	 */
+	private async _chatWithToolSearch(connection: IByokLmBridgeConnection, request: IByokLmChatRequest, sessionId: string): Promise<IByokLmChatResult> {
+		const serverNames = this._sessionMcpServers.get(sessionId) ?? [];
+		const tools = this._toolCatalogs.withRememberedTools(sessionId, request.tools, serverNames);
+		let input: IByokLmInputItem[] = request.input;
+		let usage: IByokLmChatResult['usage'];
+		for (let round = 0; ; round++) {
+			const allowSearch = round < BYOK_MAX_TOOL_SEARCH_ROUNDS;
+			const plan = planByokToolSearch(tools, serverNames, this._loadedTools.get(sessionId), input, allowSearch);
+			if (!plan) {
+				const result = await connection.chat({ ...request, input });
+				return round === 0 ? result : { ...result, usage: addByokUsage(usage, result.usage) };
+			}
+			if (round === 0) {
+				this._logService.info(`[${PROXY_USER_FACING_NAME}] Deferring ${plan.deferred.length} of ${tools?.length ?? 0} tools behind tool search for session ${sessionId}`);
+			}
+			const result = await connection.chat({ ...request, input, tools: plan.tools });
+			usage = addByokUsage(usage, result.usage);
+			const searches = result.output.filter(isToolSearchCall);
+			if (result.error || !searches.length || !allowSearch) {
+				return { ...result, output: result.output.filter(item => !isToolSearchCall(item)), usage };
+			}
+
+			// Replay the model's reasoning, text and searches with their answers;
+			// other calls in the same turn are dropped and made again once the
+			// found tools are loaded.
+			const replay: IByokLmInputItem[] = result.output
+				.filter(item => item.type === 'reasoning' || item.type === 'message' || isToolSearchCall(item))
+				.map(outputItemToInput);
+			for (const search of searches) {
+				const found = searchDeferredTools(search.argumentsJson, plan.deferred);
+				this._loadedTools.add(sessionId, found.map(tool => tool.name));
+				this._logService.info(`[${PROXY_USER_FACING_NAME}] Tool search ${search.argumentsJson} loaded: ${found.map(tool => tool.name).join(', ') || '(none)'}`);
+				replay.push({ type: 'function_call_output', callId: search.callId, output: formatToolSearchResult(found) });
+			}
+			input = [...input, ...replay];
+		}
+	}
+
 	private _writeJsonError(res: http.ServerResponse, status: number, message: string, type = 'api_error'): void {
 		if (res.headersSent || res.writableEnded) {
 			return;
@@ -303,6 +377,10 @@ export class NullByokLmProxyService implements IByokLmProxyService {
 
 	start(): Promise<IByokLmProxyHandle> {
 		return Promise.reject(new Error('BYOK is not supported in this agent host'));
+	}
+
+	setSessionMcpServers(): void {
+		// No-op: without BYOK there are no requests to defer tools for.
 	}
 
 	dispose(): void {
