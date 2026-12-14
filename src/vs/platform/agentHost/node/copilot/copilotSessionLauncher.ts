@@ -589,6 +589,7 @@ export async function resolveByokSessionConfig(
 		} } : {}),
 	}));
 	logService.info(`[Copilot:${sessionId}] Wired ${models.length} BYOK model(s) across ${providers.length} provider(s) via loopback proxy ${handle.baseUrl}`);
+	logService.info(`[Copilot:${sessionId}] BYOK prompt budgets: ${byokModels.map(m => `${getByokLmSelectionModelId(m)}=${m.maxPromptTokens ?? '?'}`).join(', ')}`);
 	return { providers, models };
 }
 

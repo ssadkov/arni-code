@@ -8818,6 +8818,22 @@ Use the attached image as context.
 			assert.strictEqual(authRequiredCount, 2);
 		});
 
+		test('explains a request the SDK refused because static context exceeds the model budget', async () => {
+			const { session, mockSession, signals } = await createAgentSession(disposables);
+			const fireNoResponse = () => mockSession.fire('session.error', { errorType: 'query', message: 'No response was returned. Send your message again to retry.' } as SessionEventPayload<'session.error'>['data']);
+
+			session.resetTurnState('turn-blocked');
+			mockSession.fire('session.warning', { warningType: 'compaction_static_context_blocked', message: 'Static context exceeds the budget.' } as SessionEventPayload<'session.warning'>['data']);
+			fireNoResponse();
+			session.resetTurnState('turn-after');
+			fireNoResponse();
+
+			assert.deepStrictEqual(getActions(signals).filter(a => a.type === ActionType.ChatError).map(a => [(a as ChatErrorAction).turnId, (a as ChatErrorAction).part.error.message]), [
+				['turn-blocked', 'The selected model\'s context window is too small for the tools of the connected MCP servers. Choose a model with a larger context window, or turn off MCP servers you don\'t need in this session.'],
+				['turn-after', 'No response was returned. Send your message again to retry.'],
+			]);
+		});
+
 		test('error event is forwarded', async () => {
 			const telemetryService = new CapturingTelemetryService();
 			const { session, mockSession, signals } = await createAgentSession(disposables, { telemetryService });
