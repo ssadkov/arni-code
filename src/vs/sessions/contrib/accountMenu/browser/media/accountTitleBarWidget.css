@@ -122,6 +122,15 @@
 	cursor: pointer;
 }
 
+.agent-sessions-workbench .arni-account-summary button.arni-billing-primary {
+	background: var(--vscode-button-background);
+	color: var(--vscode-button-foreground);
+}
+
+.agent-sessions-workbench .arni-account-summary button.arni-billing-primary:hover {
+	background: var(--vscode-button-hoverBackground);
+}
+
 .agent-sessions-workbench .arni-product-version {
 	display: block;
 	width: 100%;

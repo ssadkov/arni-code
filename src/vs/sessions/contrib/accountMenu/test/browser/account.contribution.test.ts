@@ -20,7 +20,7 @@ import { TestThemeService } from '../../../../../platform/theme/test/common/test
 import { ChatPetAccessoryId, ChatPetAccessoryIds, ChatPetAchievementId, ChatPetAchievementIds } from '../../../../../workbench/contrib/chat/browser/chatPetAchievements.js';
 import { ChatPetVariant, IChatPetService } from '../../../../../workbench/contrib/chat/browser/chatPetService.js';
 import { Menus } from '../../../../browser/menus.js';
-import { getArniAvailableBalance, renderAccountPanelActions, renderAccountProductVersion, shouldShowAccountPanelSummary } from '../../browser/account.contribution.js';
+import { getArniAvailableBalance, getArniBillingLinks, renderAccountPanelActions, renderAccountProductVersion, shouldShowAccountPanelSummary } from '../../browser/account.contribution.js';
 import { getSessionsChatPetAchievementBadges, SessionsChatPetAchievementBadges } from '../../browser/chatPetAchievementBadges.js';
 
 suite('Sessions - Account Menu', () => {
@@ -202,6 +202,40 @@ suite('Sessions - Account Menu', () => {
 			pressed: 'true',
 			label: 'Welcome to the Wild West achievement badge: Cowboy Hat, wearing',
 			focusedAction: 'View Pet Achievements',
+		});
+	});
+
+	test('shows Тариф first, omits model prices, and hides Пополнить when plans are open without an active plan', () => {
+		const activePlan = {
+			id: 'entry',
+			title: 'Старт',
+			active: true,
+			models: ['DeepSeek V4.1 Flash'],
+			paidUntil: '2099-01-01T00:00:00Z',
+			periodEndsAt: '2099-01-01T00:00:00Z',
+			periodLeftMicros: 1_000_000,
+			periodGrantedMicros: 1_000_000,
+			amazonLeftMicros: 0,
+		};
+		assert.deepStrictEqual({
+			openNoPlan: getArniBillingLinks(true, null),
+			openActivePlan: getArniBillingLinks(true, activePlan),
+			closedNoPlan: getArniBillingLinks(false, null),
+		}, {
+			openNoPlan: [
+				{ section: 'plan', label: 'Тариф', primary: true },
+				{ section: 'expenses', label: 'Расходы', primary: false },
+			],
+			openActivePlan: [
+				{ section: 'plan', label: 'Тариф', primary: true },
+				{ section: 'topup', label: 'Пополнить', primary: false },
+				{ section: 'expenses', label: 'Расходы', primary: false },
+			],
+			closedNoPlan: [
+				{ section: 'plan', label: 'Тариф', primary: true },
+				{ section: 'topup', label: 'Пополнить', primary: false },
+				{ section: 'expenses', label: 'Расходы', primary: false },
+			],
 		});
 	});
 });

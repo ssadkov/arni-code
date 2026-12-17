@@ -24,7 +24,7 @@ import { fillInActionBarActions } from '../../../../platform/actions/browser/men
 import { $, addDisposableListener, append, clearNode, disposableWindowInterval, EventType, getDomNodePagePosition } from '../../../../base/browser/dom.js';
 import { mainWindow } from '../../../../base/browser/window.js';
 import { AGENTIC_SIGN_IN_COMMAND_ID } from '../../../common/sessionCommands.js';
-import { activeArniDeepSeekBonus, ArniBillingRates, arniBudgetAvailability, arniBudgetTotalMicros, arniBudgetWindowLimits, arniBudgetWindowRemainingMicros, arniBudgetWindowShare, formatArniMoney, IArniBudget, IArniBudgetWindow } from '../common/arniBudgetDisplay.js';
+import { activeArniDeepSeekBonus, activeArniTariffPlan, ArniBillingRates, arniBudgetAvailability, arniBudgetTotalMicros, arniBudgetWindowLimits, arniBudgetWindowRemainingMicros, arniBudgetWindowRemainingPercent, arniBudgetWindowRemainingShare, arniBudgetWindowShare, arniRemainingPercent, arniTariffPeriodShare, canShowArniTopUp, formatArniMoney, IArniBudget, IArniBudgetWindow, IArniTariffPlan } from '../common/arniBudgetDisplay.js';
 import { ActionBar, ActionsOrientation } from '../../../../base/browser/ui/actionbar/actionbar.js';
 import { BaseActionViewItem, IBaseActionViewItemOptions } from '../../../../base/browser/ui/actionbar/actionViewItems.js';
 import { Action, IAction, Separator, toAction } from '../../../../base/common/actions.js';
@@ -73,10 +73,30 @@ const SESSIONS_ACCOUNT_TITLEBAR_PANEL_WIDTH = 400;
 interface IArniAccountSummary {
 	email: string;
 	plan: string;
+	tariffPlan?: IArniTariffPlan | null;
+	plansOpen?: boolean;
 	freeSteps: { remaining: number; limit: number };
 	budget?: IArniBudget;
 	billingRates?: ArniBillingRates;
 	chatCostMicros?: number;
+}
+
+export interface IArniBillingLink {
+	readonly section: 'plan' | 'topup' | 'expenses';
+	readonly label: string;
+	readonly primary: boolean;
+}
+
+/** Billing links in the account menu: Тариф is always primary first, Пополнить is hidden when tariffs are open without an active plan. */
+export function getArniBillingLinks(plansOpen: boolean | undefined, plan: IArniTariffPlan | null | undefined): IArniBillingLink[] {
+	const links: IArniBillingLink[] = [
+		{ section: 'plan', label: localize('arni.billingPlan', "Тариф"), primary: true },
+	];
+	if (canShowArniTopUp(plansOpen, plan)) {
+		links.push({ section: 'topup', label: localize('arni.billingTopUp', "Пополнить"), primary: false });
+	}
+	links.push({ section: 'expenses', label: localize('arni.billingExpenses', "Расходы"), primary: false });
+	return links;
 }
 
 /** Paused or expired budgets cannot be spent, even when they retain funds. */
@@ -375,6 +395,7 @@ class TitleBarAccountWidget extends BaseActionViewItem {
 		this.refreshAccount();
 		this.refreshCodexAvatar();
 		this._register(disposableWindowInterval(mainWindow, () => { void this.refreshArniAccount(); }, 30_000));
+		this._register(addDisposableListener(mainWindow, EventType.FOCUS, () => { void this.refreshArniAccount(); }));
 	}
 
 	override setFocusable(_focusable: boolean): void {
@@ -484,19 +505,31 @@ class TitleBarAccountWidget extends BaseActionViewItem {
 		const arni = this.arniAccount;
 		this.container.classList.toggle('arni-account-visible', !!arni);
 		const activeBudget = arni?.budget?.enabled && !arni.budget.expired ? arni.budget : undefined;
-		const mainBalance = activeBudget ? arniBudgetTotalMicros(activeBudget) : 0;
+		const activePlan = activeArniTariffPlan(arni?.tariffPlan);
+		const mainBalance = activeBudget ? arniBudgetTotalMicros(activeBudget, activePlan) : (activePlan ? Math.max(0, activePlan.periodLeftMicros) : 0);
 		const bonus = activeArniDeepSeekBonus(arni?.budget);
-		const availability = activeBudget && arniBudgetAvailability(activeBudget);
+		const availability = activeBudget ? arniBudgetAvailability(activeBudget, activePlan) : undefined;
 		const limitName = availability?.limit === 'fiveHour' ? localize('arni.limitFiveHour', "5 ч") : availability?.limit === 'weekly' ? localize('arni.limitWeekly', "неделя") : undefined;
 		// The whole balance comes first; the rate-window cap is shown only when it is what limits spending now.
 		const availableNow = limitName ? localize('arni.availableNowTitle', " (сейчас доступно {0} · {1})", this.formatArniAmount(availability?.availableMicros ?? 0), limitName) : '';
+		const planPeriodPct = activePlan ? arniRemainingPercent(activePlan.periodLeftMicros, activePlan.periodGrantedMicros) : undefined;
 		if (bonus) {
 			this.labelElement.textContent = localize('arni.balanceWithBonus', "{0}*", this.formatArniAmount(mainBalance + bonus.balanceMicros));
+		} else if (arni && activePlan) {
+			const limitingWindow = availability?.limit === 'fiveHour' ? activeBudget?.fiveHour : availability?.limit === 'weekly' ? activeBudget?.weekly : undefined;
+			if (limitName && limitingWindow) {
+				const winPct = arniBudgetWindowRemainingPercent(limitingWindow, true);
+				this.labelElement.textContent = localize('arni.planTitleBarLimited', "{0} · осталось {1}% ({2}: {3}%)", activePlan.title, planPeriodPct ?? 0, limitName, winPct);
+			} else {
+				this.labelElement.textContent = localize('arni.planTitleBarPercent', "{0} · осталось {1}%", activePlan.title, planPeriodPct ?? 0);
+			}
 		} else {
 			this.labelElement.textContent = arni ? localize('arni.balanceTitle', "Баланс: {0}{1} · {2}", this.formatArniAmount(mainBalance), availableNow, arni.email) : '';
 		}
-		this.labelElement.classList.toggle('arni-budget-warning', !bonus && availability?.level === 'warning');
-		this.labelElement.classList.toggle('arni-budget-exhausted', !bonus && availability?.level === 'exhausted');
+		const isExhausted = !bonus && (availability?.level === 'exhausted' || (planPeriodPct !== undefined && planPeriodPct <= 0));
+		const isWarning = !bonus && !isExhausted && (availability?.level === 'warning' || (planPeriodPct !== undefined && planPeriodPct <= 20));
+		this.labelElement.classList.toggle('arni-budget-warning', isWarning);
+		this.labelElement.classList.toggle('arni-budget-exhausted', isExhausted);
 		const bonusTooltip = bonus
 			? localize('arni.deepSeekBonusTooltip', "* Из этой суммы {0} доступны только для DeepSeek V4.1 Flash.", this.formatArniAmount(bonus.balanceMicros))
 			: undefined;
@@ -512,7 +545,9 @@ class TitleBarAccountWidget extends BaseActionViewItem {
 		}
 		if (arni) {
 			if (!bonusTooltip) {
-				this.container.title = this.labelElement.textContent;
+				this.container.title = activePlan
+					? localize('arni.planTitleBarTooltip', "Тариф «{0}» · осталось {1}% · {2}", activePlan.title, planPeriodPct ?? 0, arni.email)
+					: this.labelElement.textContent;
 			}
 			this.container.setAttribute('aria-label', bonusTooltip
 				? localize('arni.balanceWithBonusAria', "Баланс {0}. {1}", this.labelElement.textContent, bonusTooltip)
@@ -745,16 +780,32 @@ class TitleBarAccountWidget extends BaseActionViewItem {
 		return formatArniMoney(micros, this.configurationService.getValue<string>('arni.billing.displayCurrency'), this.arniAccount?.billingRates, fractionDigits);
 	}
 
-	private renderArniBudgetWindow(parent: HTMLElement, label: string, budgetWindow: IArniBudgetWindow, budget: IArniBudget): void {
+	private renderArniBudgetWindow(parent: HTMLElement, label: string, budgetWindow: IArniBudgetWindow, budget: IArniBudget, plan?: IArniTariffPlan | null): void {
 		const row = append(parent, $('.arni-budget-window'));
+		const ignoreRequests = Boolean(activeArniTariffPlan(plan));
 		const reset = budgetWindow.resetsAt
 			? localize('arni.windowReset', "сброс {0}", safeIntl.DateTimeFormat(language, { weekday: 'short', hour: '2-digit', minute: '2-digit' }).value.format(new Date(budgetWindow.resetsAt)))
 			: localize('arni.windowNotStarted', "начнётся с первого запроса");
+		if (ignoreRequests) {
+			const remShare = arniBudgetWindowRemainingShare(budgetWindow, true);
+			const remPct = Math.round(remShare * 100);
+			append(row, $('div')).textContent = localize('arni.windowPlanRemaining', "{0}: осталось {1}% · {2}", label, remPct, reset);
+			const bar = append(row, $('.arni-budget-bar'));
+			bar.setAttribute('role', 'progressbar');
+			bar.setAttribute('aria-label', label);
+			bar.setAttribute('aria-valuenow', String(remPct));
+			const fill = append(bar, $('.arni-budget-bar-fill'));
+			fill.style.width = `${remPct}%`;
+			fill.classList.toggle('arni-budget-warning', remShare > 0 && remShare <= 0.2);
+			fill.classList.toggle('arni-budget-exhausted', remShare <= 0);
+			return;
+		}
 		// A window limit above the remaining balance is only a ceiling; saying "of 822 ₽" next to a 238 ₽ balance reads as money that is not there.
-		append(row, $('div')).textContent = arniBudgetWindowLimits(budget, budgetWindow)
+		const limiting = arniBudgetWindowLimits(budget, budgetWindow, plan);
+		append(row, $('div')).textContent = limiting
 			? localize('arni.windowUsageLimiting', "{0}: потрачено {1} из {2} · можно ещё {3} · запросы {4} из {5} · {6}", label, this.formatArniAmount(budgetWindow.usedMicros), this.formatArniAmount(budgetWindow.limitMicros), this.formatArniAmount(arniBudgetWindowRemainingMicros(budgetWindow)), budgetWindow.requests, budgetWindow.requestLimit, reset)
 			: localize('arni.windowUsageCeiling', "{0}: потрачено {1} · лимит {2} выше остатка и не ограничивает · запросы {3} из {4} · {5}", label, this.formatArniAmount(budgetWindow.usedMicros), this.formatArniAmount(budgetWindow.limitMicros), budgetWindow.requests, budgetWindow.requestLimit, reset);
-		const share = arniBudgetWindowShare(budgetWindow);
+		const share = arniBudgetWindowShare(budgetWindow, false);
 		const bar = append(row, $('.arni-budget-bar'));
 		bar.setAttribute('role', 'progressbar');
 		bar.setAttribute('aria-label', label);
@@ -772,7 +823,62 @@ class TitleBarAccountWidget extends BaseActionViewItem {
 			const summary = append(panel, $('.arni-account-summary'));
 			append(summary, $('strong')).textContent = arni.email;
 			const panelBudget = arni.budget?.enabled && !arni.budget.expired ? arni.budget : undefined;
-			append(summary, $('strong.arni-account-balance')).textContent = localize('arni.totalBalance', "Остаток на счёте: {0}", this.formatArniAmount(panelBudget ? arniBudgetTotalMicros(panelBudget) : 0));
+			const activePlan = activeArniTariffPlan(arni.tariffPlan);
+			const dateFormatter = safeIntl.DateTimeFormat(language, { day: 'numeric', month: 'long', year: 'numeric' });
+			if (activePlan) {
+				const paidUntil = activePlan.paidUntil ? new Date(activePlan.paidUntil) : undefined;
+				const paidUntilText = paidUntil && !Number.isNaN(paidUntil.getTime())
+					? localize('arni.planPaidUntil', " · до {0}", dateFormatter.value.format(paidUntil))
+					: '';
+				append(summary, $('strong.arni-account-balance')).textContent = localize('arni.activePlanHeader', "Тариф «{0}»{1}", activePlan.title, paidUntilText);
+				const periodRow = append(summary, $('.arni-budget-window'));
+				const periodEndsAt = activePlan.periodEndsAt ? new Date(activePlan.periodEndsAt) : undefined;
+				const periodEndText = periodEndsAt && !Number.isNaN(periodEndsAt.getTime())
+					? localize('arni.periodEndsAt', " · до {0}", dateFormatter.value.format(periodEndsAt))
+					: '';
+				const pct = arniRemainingPercent(activePlan.periodLeftMicros, activePlan.periodGrantedMicros);
+				append(periodRow, $('div')).textContent = localize('arni.planPeriodLeftPercent', "Лимит на 30 дней: осталось {0}%{1}", pct, periodEndText);
+				const share = arniTariffPeriodShare(activePlan);
+				const bar = append(periodRow, $('.arni-budget-bar'));
+				bar.setAttribute('role', 'progressbar');
+				bar.setAttribute('aria-label', localize('arni.planPeriodProgress', "Остаток периода"));
+				bar.setAttribute('aria-valuenow', String(pct));
+				const fill = append(bar, $('.arni-budget-bar-fill'));
+				fill.style.width = `${pct}%`;
+				fill.classList.toggle('arni-budget-warning', share > 0 && share <= 0.2);
+				fill.classList.toggle('arni-budget-exhausted', share <= 0);
+				if (activePlan.amazonLeftMicros > 0) {
+					if ((activePlan.amazonGrantedMicros ?? 0) > 0) {
+						const amazonPct = arniRemainingPercent(activePlan.amazonLeftMicros, activePlan.amazonGrantedMicros!);
+						const amazonRow = append(summary, $('.arni-budget-window'));
+						append(amazonRow, $('div')).textContent = localize('arni.amazonBonusLeftPercent', "Бонус Amazon: осталось {0}%", amazonPct);
+						const amazonBar = append(amazonRow, $('.arni-budget-bar'));
+						amazonBar.setAttribute('role', 'progressbar');
+						amazonBar.setAttribute('aria-label', localize('arni.amazonBonusProgress', "Бонус Amazon"));
+						amazonBar.setAttribute('aria-valuenow', String(amazonPct));
+						const amazonFill = append(amazonBar, $('.arni-budget-bar-fill'));
+						amazonFill.style.width = `${amazonPct}%`;
+						amazonFill.classList.toggle('arni-budget-warning', amazonPct > 0 && amazonPct <= 20);
+						amazonFill.classList.toggle('arni-budget-exhausted', amazonPct <= 0);
+					} else {
+						append(summary, $('div')).textContent = localize('arni.amazonBonusLeft', "Бонус Amazon: {0}", this.formatArniAmount(activePlan.amazonLeftMicros));
+					}
+				}
+				if (panelBudget && panelBudget.balanceMicros > 0) {
+					append(summary, $('div')).textContent = localize('arni.extraTopUpBalance', "Доп. баланс (докупка): {0}", this.formatArniAmount(panelBudget.balanceMicros));
+				}
+			} else if (arni.tariffPlan) {
+				const ended = arni.tariffPlan.paidUntil ? new Date(arni.tariffPlan.paidUntil) : undefined;
+				const endedText = ended && !Number.isNaN(ended.getTime())
+					? localize('arni.planEndedAt', " {0}", dateFormatter.value.format(ended))
+					: '';
+				append(summary, $('strong.arni-account-balance')).textContent = localize('arni.expiredPlanHeader', "Тариф «{0}» закончился{1}", arni.tariffPlan.title, endedText);
+				if (panelBudget && panelBudget.balanceMicros > 0) {
+					append(summary, $('div')).textContent = localize('arni.totalBalance', "Остаток на счёте: {0}", this.formatArniAmount(panelBudget.balanceMicros));
+				}
+			} else {
+				append(summary, $('strong.arni-account-balance')).textContent = localize('arni.totalBalance', "Остаток на счёте: {0}", this.formatArniAmount(panelBudget ? arniBudgetTotalMicros(panelBudget) : 0));
+			}
 			const bonus = activeArniDeepSeekBonus(arni.budget);
 			if (bonus) {
 				const expiresAt = safeIntl.DateTimeFormat(language, {
@@ -785,40 +891,59 @@ class TitleBarAccountWidget extends BaseActionViewItem {
 					this.formatArniAmount(Math.min(bonus.balanceMicros, bonus.fiveHour.remainingMicros)),
 					this.formatArniAmount(Math.min(bonus.balanceMicros, bonus.weekly.remainingMicros)));
 			}
-			if (panelBudget) {
+			if (panelBudget && !activePlan) {
 				const panelAvailability = arniBudgetAvailability(panelBudget);
 				const validUntil = new Date(panelBudget.validUntil);
 				if (!Number.isNaN(validUntil.getTime())) {
 					append(summary, $('div')).textContent = validUntil.getUTCFullYear() >= 2099
 						? localize('arni.validOpen', "Без срока")
-						: localize('arni.validUntil', "Действует до {0}", safeIntl.DateTimeFormat(language, { day: 'numeric', month: 'long', year: 'numeric' }).value.format(validUntil));
+						: localize('arni.validUntil', "Действует до {0}", dateFormatter.value.format(validUntil));
 				}
 				append(summary, $('div')).textContent = panelAvailability.limit === 'balance'
 					? localize('arni.availableNowBalance', "Доступно сейчас: {0}", this.formatArniAmount(panelAvailability.availableMicros))
 					: localize('arni.availableNowLimited', "Доступно сейчас: {0} (ограничено лимитом: {1})", this.formatArniAmount(panelAvailability.availableMicros),
 						panelAvailability.limit === 'fiveHour' ? localize('arni.windowFiveHour', "5 часов") : localize('arni.windowWeekly', "Неделя"));
 			}
-			append(summary, $('div')).textContent = localize('arni.plan', "Тариф: {0}", arni.plan === 'FREE' ? localize('arni.freePlan', "Бесплатный") : arni.plan);
-			append(summary, $('div')).textContent = localize('arni.stepsRemaining', "Бесплатные шаги: {0} из {1}", arni.freeSteps.remaining, arni.freeSteps.limit);
+			if (!arni.tariffPlan) {
+				append(summary, $('div')).textContent = localize('arni.plan', "Тариф: {0}", arni.plan === 'FREE' ? localize('arni.freePlan', "Бесплатный") : arni.plan);
+			}
+			if (!arni.budget && !arni.tariffPlan) {
+				const stepsRow = append(summary, $('.arni-budget-window'));
+				append(stepsRow, $('div')).textContent = localize('arni.freeStepsRemainingBar', "Бесплатные шаги: осталось {0} из {1}", arni.freeSteps.remaining, arni.freeSteps.limit);
+				const stepPct = arni.freeSteps.limit > 0 ? Math.min(100, Math.max(0, Math.round(arni.freeSteps.remaining / arni.freeSteps.limit * 100))) : 0;
+				const bar = append(stepsRow, $('.arni-budget-bar'));
+				bar.setAttribute('role', 'progressbar');
+				bar.setAttribute('aria-label', localize('arni.freeStepsProgress', "Бесплатные шаги"));
+				bar.setAttribute('aria-valuenow', String(stepPct));
+				const fill = append(bar, $('.arni-budget-bar-fill'));
+				fill.style.width = `${stepPct}%`;
+				fill.classList.toggle('arni-budget-warning', stepPct > 0 && stepPct <= 20);
+				fill.classList.toggle('arni-budget-exhausted', stepPct <= 0);
+			} else {
+				append(summary, $('div')).textContent = localize('arni.stepsRemaining', "Бесплатные шаги: {0} из {1}", arni.freeSteps.remaining, arni.freeSteps.limit);
+			}
 			if (arni.budget) {
 				append(summary, $('div')).textContent = localize('arni.budgetState', "Доступ к платным моделям: {0}",
 					arni.budget.expired ? localize('arni.expired', "срок истёк") : arni.budget.enabled ? localize('arni.enabled', "активен") : localize('arni.paused', "приостановлен"));
-				if (arni.budget.fiveHour) { this.renderArniBudgetWindow(summary, localize('arni.windowFiveHour', "5 часов"), arni.budget.fiveHour, arni.budget); }
-				if (arni.budget.weekly) { this.renderArniBudgetWindow(summary, localize('arni.windowWeekly', "Неделя"), arni.budget.weekly, arni.budget); }
+				if (arni.budget.limitsEnabled !== false) {
+					if (arni.budget.fiveHour) { this.renderArniBudgetWindow(summary, localize('arni.windowFiveHour', "5 часов"), arni.budget.fiveHour, arni.budget, activePlan); }
+					if (arni.budget.weekly) { this.renderArniBudgetWindow(summary, localize('arni.windowWeekly', "Неделя"), arni.budget.weekly, arni.budget, activePlan); }
+				}
 			}
 			if (arni.chatCostMicros !== undefined) {
 				append(summary, $('div')).textContent = localize('arni.chatSpend', "Последний чат: {0}", this.formatArniAmount(arni.chatCostMicros, 6));
 			}
 			const links = append(summary, $('.arni-billing-links'));
-			for (const [section, label] of [
-				['topup', localize('arni.billingTopUp', "Пополнить")],
-				['expenses', localize('arni.billingExpenses', "Расходы")],
-				['tariffs', localize('arni.billingTariffs', "Тарифы")],
-			] as const) {
+			for (const item of getArniBillingLinks(arni.plansOpen, arni.tariffPlan)) {
 				const link = append(links, $('button', { type: 'button' }));
-				link.textContent = label;
+				link.textContent = item.label;
+				if (item.primary) {
+					link.classList.add('arni-billing-primary');
+				}
 				panelStore.add(addDisposableListener(link, EventType.CLICK, () => {
-					void this.openerService.open(URI.parse(`https://chat.arnion.kz/#${section}`));
+					this.hoverService.hideHover(true);
+					this.clickPanelDisposable.clear();
+					void this.openerService.open(URI.parse(`https://chat.arnion.kz/#${item.section}`));
 				}));
 			}
 			const usage = append(summary, $('button', { type: 'button' }));
