@@ -1,6 +1,6 @@
 # Клиентские пакеты с бюджетом API
 
-Статус на 16 октября 2026: опубликован стабильный [Arni Code 1.0.3](https://github.com/ssadkov/arni-code/releases/tag/v1.0.3), Windows установлена и открыта в тестовом проекте; macOS arm64/x64 подписаны Developer ID и прошли notarization. [Бесплатные/платные модели, расходы, проверки и видеопромпт](releases/2026-10-15-free-paid-models.md). Исторический prerelease 14 октября приведён ниже отдельно.
+Статус на 16 октября 2026: опубликован стабильный [ArniCode 1.0.3](https://github.com/ssadkov/arni-code/releases/tag/v1.0.3), Windows установлена и открыта в тестовом проекте; macOS arm64/x64 подписаны Developer ID и прошли notarization. [Бесплатные/платные модели, расходы, проверки и видеопромпт](releases/2026-10-15-free-paid-models.md). Исторический prerelease 14 октября приведён ниже отдельно.
 
 Полная модель доступа: [BILLING_AND_ACCESS.md](BILLING_AND_ACCESS.md). Серверный выпуск: [отчёт](releases/2026-10-14-billing-backend.md).
 
@@ -14,7 +14,7 @@
 
 Новый пакет устанавливается с прежними application ID, bundle ID и каталогами профиля. Удалять профиль/настройки для обновления не нужно. В 1.0.3 все три платформы упакованы из 685bac1a69f1e20f691f3371f4854d7097cd60e6. Отчёты: build-manifest-win32-x64.json, build-manifest-arm64.json, build-manifest-x64.json и SHA256SUMS-win32-x64.txt / SHA256SUMS-darwin-*.txt; дополнительно update-darwin-*.json для ZIP. Все 13 assets сверены с локальными SHA-256 и GitHub digest/size. Windows CLI, расширения и установленный runtime 1.0.84 дополнительно проверены после установки; синтетический image/hooks тест установленного runtime прошёл без внешних модельных вызовов.
 
-Перед установкой закрыть запущенный Arni Code. На Mac заменить старый Arni Code.app в Applications; на Windows запустить EXE для того же пользователя.
+Перед установкой закрыть запущенный ArniCode. На Mac заменить старый Arni Code.app в Applications; на Windows запустить EXE для того же пользователя.
 
 ## Автообновление
 

@@ -1,4 +1,4 @@
-# Arni Code — Launch and pricing (proposal)
+# ArniCode — Launch and pricing (proposal)
 
 Status: **idea, not implemented.** Captured 2026-09-17 after the first BYOK agent sessions
 through `arni-backend` → OpenRouter.

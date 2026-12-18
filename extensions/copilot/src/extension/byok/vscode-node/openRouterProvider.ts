@@ -497,8 +497,8 @@ export class OpenRouterLMProvider extends AbstractOpenAICompatibleLMProvider {
 				const previousPlanKey = this._planKey;
 				this._managedAccount = Boolean(data.user?.budget);
 				const bonus = data.user?.budget?.enabled ? activeModelBonus(data.user.budget.bonus) : undefined;
-				this._bonusLabelKey = bonus ? `${this.money(bonus.balanceMicros)}|${bonus.expiresAt}` : undefined;
-				this._planKey = data.user?.tariffPlan ? `${data.user.tariffPlan.id}|${data.user.tariffPlan.active ?? ''}` : undefined;
+				this._bonusLabelKey = bonus ? '1' : undefined;
+				this._planKey = data.user?.tariffPlan ? `${data.user.tariffPlan.id}|${data.user.tariffPlan.active ?? ''}|${data.user.tariffPlan.amazonLeftMicros > 0}` : undefined;
 				if (wasManaged !== undefined && (wasManaged !== this._managedAccount || previousBonusLabelKey !== this._bonusLabelKey || previousPlanKey !== this._planKey)) {
 					this._onDidChangeLanguageModelChatInformation.fire();
 				}
@@ -895,30 +895,29 @@ export class OpenRouterLMProvider extends AbstractOpenAICompatibleLMProvider {
 		// non-positive prompt budget.
 		const requestedMaxOutputTokens = openRouterModelData.top_provider.max_completion_tokens ?? DEFAULT_MAX_OUTPUT_TOKENS;
 		const maxOutputTokens = Math.min(requestedMaxOutputTokens, Math.floor(contextWindow / 2));
-		const price = openRouterModelData.pricing;
-		const rates = price && [price.prompt, price.completion].map(value => Number((Number(value) * 1_000_000).toFixed(6)));
 		const free = openRouterModelData.arni_free ?? isFreeOpenRouterModel(openRouterModelData);
-		const priceLabel = !free && rates?.every(value => Number.isFinite(value) && value >= 0)
-			? vscode.l10n.t(' · {0} / {1} за 1М вх./вых.', this.money(rates[0] * 1_000_000, 6), this.money(rates[1] * 1_000_000, 6)) : '';
+		const bonus = activeModelBonus(openRouterModelData.arni_bonus);
+		const tierLabel = free
+			? vscode.l10n.t('Бесплатно')
+			: bonus
+				? vscode.l10n.t('Бесплатный бонус')
+				: vscode.l10n.t('По тарифу');
 		const modalities = openRouterModelData.architecture?.input_modalities;
 		const labels = openRouterModelData.arni_provider || free ? [
-			free ? vscode.l10n.t('Бесплатно · {0}', this.money(0)) : vscode.l10n.t('Платная'),
+			tierLabel,
 			// Say so up front: sending a picture to a text-only model fails with "vision_unavailable". An older backend sends no modalities and gets no label.
 			...(modalities?.includes('image') ? [vscode.l10n.t('Изображения')] : modalities ? [vscode.l10n.t('Без изображений')] : []),
 			...(openRouterModelData.arni_cache ? [vscode.l10n.t('Кэш')] : []),
 			// The API answers a red free model with another free model; say so before the user picks it.
 			...(free && openRouterModelData.arni_traffic === 'red' ? [vscode.l10n.t('Перегружена, ответит другая')] : []),
 		].join(' · ') : '';
-		const source = openRouterModelData.arni_provider === 'bedrock' ? 'AWS Bedrock' : openRouterModelData.arni_provider === 'openrouter' ? 'OpenRouter' : undefined;
-		const bonus = activeModelBonus(openRouterModelData.arni_bonus);
+		const source = openRouterModelData.arni_provider === 'bedrock' ? 'Amazon' : openRouterModelData.arni_provider === 'openrouter' ? 'OpenRouter' : undefined;
 		const modelName = openRouterModelData.arni_bonus
 			? openRouterModelData.name.replace(/ · бонус \$[\d.]+ до \d{2}\.\d{2}$/, '')
 			: openRouterModelData.name;
 		const name = source ? vscode.l10n.t('{0} · {1}', source, modelName) : modelName;
-		const bonusLabel = bonus ? vscode.l10n.t(' · Бонус {0} до {1}', this.money(bonus.balanceMicros),
-			new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', timeZone: 'Asia/Almaty' }).format(new Date(bonus.expiresAt))) : '';
 		return {
-			name: name + bonusLabel + priceLabel + (labels ? ` · ${labels}` : ''),
+			name: name + (labels ? ` · ${labels}` : ''),
 			toolCalling: supportedParameters.includes('tools'),
 			vision: openRouterModelData.architecture?.input_modalities?.includes('image') ?? false,
 			maxInputTokens: contextWindow - maxOutputTokens,

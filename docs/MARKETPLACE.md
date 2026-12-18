@@ -1,8 +1,8 @@
-# Arni Code — Extension Marketplace
+# ArniCode — Extension Marketplace
 
 ## Overview
 
-Arni Code uses **Open VSX Registry** as its extension marketplace, rather than
+ArniCode uses **Open VSX Registry** as its extension marketplace, rather than
 the Microsoft Visual Studio Marketplace.
 
 ## Why Open VSX?
@@ -47,7 +47,7 @@ Use the Extensions panel (`Ctrl+Shift+X`) to browse and install from Open VSX.
 4. Select the `.vsix` file
 
 ### Future: Custom Gallery
-Arni Code may support a custom extension gallery endpoint in the future.
+ArniCode may support a custom extension gallery endpoint in the future.
 This will be configurable in `product.json` under `extensionsGallery`.
 
 ## Configuration
