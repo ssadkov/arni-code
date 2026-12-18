@@ -58,39 +58,41 @@ function createProvider(): TestableOpenRouterLMProvider {
 }
 
 describe('OpenRouterLMProvider context window (issue #324671)', () => {
-	it('rounds per-million labels without floating point tails', () => {
+	it('omits per-million prices from picker labels', () => {
 		const caps = createProvider().resolveCapabilities({ id: 'test/cheap', name: 'Cheap', context_length: 131072,
 			top_provider: { context_length: 131072 }, pricing: { prompt: '0.0000001', completion: '0.0000004' } });
-		expect(caps?.name).toBe('Cheap · $0.10 / $0.40 за 1М вх./вых.');
+		expect(caps?.name).toBe('Cheap');
 	});
-	it('labels free vision and caching separately from per-token prices', () => {
+	it('labels free vision and caching separately without price tags', () => {
 		const caps = createProvider().resolveCapabilities({ id: 'test/vision:free', name: 'Vision', arni_provider: 'openrouter', arni_free: true,
 			architecture: { input_modalities: ['text', 'image'] }, context_length: 131072, supported_parameters: ['tools'],
 			top_provider: { context_length: 131072, max_completion_tokens: 4096 }, pricing: { prompt: '0', completion: '0' } });
-		expect(caps?.name.replace(/\s/g, ' ')).toBe('OpenRouter · Vision · Бесплатно · 0,00 ₽ · Изображения');
+		expect(caps?.name.replace(/\s/g, ' ')).toBe('OpenRouter · Vision · Бесплатно · Изображения');
 		expect(caps?.vision).toBe(true);
 	});
-	it('tells in the picker which models cannot take pictures, and stays silent when the backend does not say', () => {
+	it('tells in the picker which models cannot take pictures, uses Amazon and По тарифу, and stays silent when the backend does not say', () => {
 		const label = (architecture?: { input_modalities: string[] }, extra: object = {}) => createProvider().resolveCapabilities({ id: 'minimax.test', name: 'MiniMax', arni_provider: 'bedrock', supported_parameters: ['tools'],
 			context_length: 131072, top_provider: { context_length: 131072 }, pricing: { prompt: '0.0000003', completion: '0.0000012' }, ...(architecture ? { architecture } : {}), ...extra })?.name.replace(/\s/g, ' ');
 		expect([
 			label({ input_modalities: ['text'] }),
 			label({ input_modalities: ['text', 'image'] }),
 			label(),
+			label({ input_modalities: ['text', 'image'] }, { arni_bonus: { balanceMicros: 5_000_000, expiresAt: '2099-01-17T00:00:00Z' } }),
 			label({ input_modalities: ['text'] }, { arni_provider: 'openrouter', arni_free: true, pricing: { prompt: '0', completion: '0' } }),
 		]).toEqual([
-			'AWS Bedrock · MiniMax · $0.30 / $1.20 за 1М вх./вых. · Платная · Без изображений',
-			'AWS Bedrock · MiniMax · $0.30 / $1.20 за 1М вх./вых. · Платная · Изображения',
-			'AWS Bedrock · MiniMax · $0.30 / $1.20 за 1М вх./вых. · Платная',
-			'OpenRouter · MiniMax · Бесплатно · 0,00 ₽ · Без изображений',
+			'Amazon · MiniMax · По тарифу · Без изображений',
+			'Amazon · MiniMax · По тарифу · Изображения',
+			'Amazon · MiniMax · По тарифу',
+			'Amazon · MiniMax · Бесплатный бонус · Изображения',
+			'OpenRouter · MiniMax · Бесплатно · Без изображений',
 		]);
 	});
 	it('warns in the picker that a red free model is answered by another one', () => {
 		const label = (arni_traffic: string) => createProvider().resolveCapabilities({ id: 'test/busy:free', name: 'Busy', arni_provider: 'openrouter', arni_free: true, arni_traffic,
 			context_length: 131072, supported_parameters: ['tools'], top_provider: { context_length: 131072 }, pricing: { prompt: '0', completion: '0' } })?.name.replace(/\s/g, ' ');
 		expect([label('red'), label('green')]).toEqual([
-			'OpenRouter · Busy · Бесплатно · 0,00 ₽ · Перегружена, ответит другая',
-			'OpenRouter · Busy · Бесплатно · 0,00 ₽',
+			'OpenRouter · Busy · Бесплатно · Перегружена, ответит другая',
+			'OpenRouter · Busy · Бесплатно',
 		]);
 	});
 	it('names both models in the usage history when a busy free model was replaced', () => {
@@ -107,20 +109,20 @@ describe('OpenRouterLMProvider context window (issue #324671)', () => {
 			'global.anthropic.claude-sonnet-4-6',
 		]);
 	});
-	it('labels AWS from backend metadata and does not infer a route from the model name', () => {
+	it('labels Amazon from backend metadata and does not infer a route from the model name', () => {
 		const data = { id: 'qwen/test', name: 'Qwen', context_length: 131072, top_provider: { context_length: 131072 } };
 		expect([
 			createProvider().resolveCapabilities({ ...data, arni_provider: 'bedrock' })?.name,
 			createProvider().resolveCapabilities({ ...data, arni_provider: 'openrouter' })?.name,
 			createProvider().resolveCapabilities(data)?.name,
-		]).toEqual(['AWS Bedrock · Qwen · Платная', 'OpenRouter · Qwen · Платная', 'Qwen']);
+		]).toEqual(['Amazon · Qwen · По тарифу', 'OpenRouter · Qwen · По тарифу', 'Qwen']);
 	});
-	it('shows managed USD prices and preserves Qwen vision and effective limits', () => {
+	it('omits USD prices and preserves Qwen vision and effective limits', () => {
 		const caps = createProvider().resolveCapabilities({ id: 'qwen.qwen3-vl-235b-a22b', name: 'Qwen3 VL', supported_parameters: ['tools'],
 			architecture: { input_modalities: ['text', 'image'] }, context_length: 262144,
 			top_provider: { context_length: 262144, max_completion_tokens: 4096 }, pricing: { prompt: '0.00000053', completion: '0.00000266' } });
 		expect({ name: caps?.name, input: caps?.maxInputTokens, output: caps?.maxOutputTokens, vision: caps?.vision, tools: caps?.toolCalling })
-			.toEqual({ name: 'Qwen3 VL · $0.53 / $2.66 за 1М вх./вых.', input: 258048, output: 4096, vision: true, tools: true });
+			.toEqual({ name: 'Qwen3 VL', input: 258048, output: 4096, vision: true, tools: true });
 	});
 	it('derives maxInputTokens from the model-level context_length, not top_provider', () => {
 		const provider = createProvider();
@@ -202,7 +204,7 @@ describe('Arni backend URL', () => {
 });
 
 describe('Model discovery records capabilities', () => {
-	it('shows the paid DeepSeek bonus once in the selected currency and hides it after expiry', async () => {
+	it('labels active bonus as Бесплатный бонус without money amounts and falls back to По тарифу after expiry', async () => {
 		const provider = createProvider();
 		const name = 'DeepSeek V4.1 Flash 1017 · бонус $12.40 до 14.12';
 		const row = {
@@ -216,9 +218,9 @@ describe('Model discovery records capabilities', () => {
 		try {
 			const [model] = await provider.listModels(true, 'local-test-token');
 			expect(model.id).toBe(row.id);
-			expect(model.name.replace(/\s/g, ' ')).toBe('OpenRouter · DeepSeek V4.1 Flash 1017 · Бонус ≈ 1 240,00 ₽ до 14.12 · Платная');
+			expect(model.name.replace(/\s/g, ' ')).toBe('OpenRouter · DeepSeek V4.1 Flash 1017 · Бесплатный бонус');
 			expect(provider.resolveCapabilities({ ...row, arni_bonus: { ...row.arni_bonus, expiresAt: '2000-12-14T18:59:59Z' } })?.name)
-				.toBe('OpenRouter · DeepSeek V4.1 Flash 1017 · Платная');
+				.toBe('OpenRouter · DeepSeek V4.1 Flash 1017 · По тарифу');
 		} finally {
 			vi.unstubAllGlobals();
 			provider.dispose();

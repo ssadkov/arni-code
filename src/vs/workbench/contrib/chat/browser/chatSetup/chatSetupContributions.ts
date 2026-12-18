@@ -600,6 +600,21 @@ export class ChatSetupContribution extends Disposable implements IWorkbenchContr
 			}
 		}
 
+		class OpenArniPlanAction extends Action2 {
+			constructor() {
+				super({
+					id: 'workbench.action.chat.openArniBilling.plan',
+					title: localize2('openArniBilling.plan', 'Тариф'),
+					category: localize2('chat.category', 'Chat'),
+					f1: true,
+					menu: { id: MenuId.AccountsContext, group: '3_billing', order: 0 }
+				});
+			}
+			override async run(accessor: ServicesAccessor): Promise<void> {
+				await accessor.get(IOpenerService).open(URI.parse('https://chat.arnion.kz/#plan'));
+			}
+		}
+
 		class OpenArniTopUpAction extends Action2 {
 			constructor() {
 				super({
@@ -630,21 +645,6 @@ export class ChatSetupContribution extends Disposable implements IWorkbenchContr
 			}
 		}
 
-		class OpenArniTariffsAction extends Action2 {
-			constructor() {
-				super({
-					id: 'workbench.action.chat.openArniBilling.tariffs',
-					title: localize2('openArniBilling.tariffs', 'Тарифы'),
-					category: localize2('chat.category', 'Chat'),
-					f1: true,
-					menu: { id: MenuId.AccountsContext, group: '3_billing', order: 3 }
-				});
-			}
-			override async run(accessor: ServicesAccessor): Promise<void> {
-				await accessor.get(IOpenerService).open(URI.parse('https://chat.arnion.kz/#tariffs'));
-			}
-		}
-
 		registerAction2(ChatSetupTriggerAction);
 		registerAction2(ChatSetupTriggerForceSignInDialogAction);
 		registerAction2(SignInWithYandexAccountsAction);
@@ -656,9 +656,9 @@ export class ChatSetupContribution extends Disposable implements IWorkbenchContr
 		registerAction2(ChatSetupTriggerSupportAnonymousAction);
 		registerAction2(UpgradePlanAction);
 		registerAction2(ManageAdditionalSpendAction);
+		registerAction2(OpenArniPlanAction);
 		registerAction2(OpenArniTopUpAction);
 		registerAction2(OpenArniExpensesAction);
-		registerAction2(OpenArniTariffsAction);
 
 		//#endregion
 

@@ -5,7 +5,7 @@
 
 import assert from 'assert';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
-import { activeArniDeepSeekBonus, arniBudgetAvailability, arniBudgetTotalMicros, arniBudgetWindowLimits, arniBudgetWindowRemainingMicros, arniBudgetWindowShare, formatArniMoney, IArniBudget, IArniBudgetWindow } from '../../common/arniBudgetDisplay.js';
+import { activeArniDeepSeekBonus, activeArniTariffPlan, arniBudgetAvailability, arniBudgetTotalMicros, arniBudgetWindowLimits, arniBudgetWindowRemainingMicros, arniBudgetWindowRemainingPercent, arniBudgetWindowRemainingShare, arniBudgetWindowShare, arniRemainingPercent, arniTariffPeriodShare, canShowArniTopUp, formatArniMoney, IArniBudget, IArniBudgetWindow, IArniTariffPlan } from '../../common/arniBudgetDisplay.js';
 
 suite('Sessions - Arni budget display', () => {
 
@@ -110,5 +110,58 @@ suite('Sessions - Arni budget display', () => {
 			formatArniMoney(40, 'RUB', rates, 6),
 			formatArniMoney(123_456, 'USD', rates, 6),
 		].map(value => value.replace(/\s/g, ' ')), ['≈ 12,35 ₽', '≈ 61,73 ₸', '< 0,01 ₽', '$0.123456']);
+	});
+
+	test('handles active tariff plan period, top-up visibility, and disabled request caps', () => {
+		const now = Date.parse('2027-01-10T00:00:00Z');
+		const plan: IArniTariffPlan = {
+			id: 'entry',
+			title: 'Старт',
+			active: true,
+			models: ['DeepSeek V4.1 Flash', 'GPT-6 Luna'],
+			paidUntil: '2027-02-09T00:00:00Z',
+			periodEndsAt: '2027-02-09T00:00:00Z',
+			periodLeftMicros: 6_000_000,
+			periodGrantedMicros: 12_000_000,
+			amazonLeftMicros: 3_000_000,
+		};
+		const expiredPlan: IArniTariffPlan = { ...plan, active: false, paidUntil: '2027-01-01T00:00:00Z' };
+		const planBudget = {
+			...budget(0, window(0, 1_800_000, 150, 150), window(0, 4_800_000, 1000, 1000)),
+			limitsEnabled: true,
+		};
+		assert.deepStrictEqual({
+			active: Boolean(activeArniTariffPlan(plan, now)),
+			expired: activeArniTariffPlan(expiredPlan, now),
+			topUpClosed: canShowArniTopUp(false, null, now),
+			topUpOpenNoPlan: canShowArniTopUp(true, null, now),
+			topUpOpenExpired: canShowArniTopUp(true, expiredPlan, now),
+			topUpOpenActive: canShowArniTopUp(true, plan, now),
+			periodShare: arniTariffPeriodShare(plan),
+			totalWithPlan: arniBudgetTotalMicros(planBudget, plan),
+			availabilityWithPlan: arniBudgetAvailability(planBudget, plan),
+			availabilityNoLimits: arniBudgetAvailability({ ...planBudget, limitsEnabled: false }, plan),
+			fiveHourLimits: arniBudgetWindowLimits(planBudget, planBudget.fiveHour!, plan),
+			fiveHourShareIgnoreReq: arniBudgetWindowShare(planBudget.fiveHour!, true),
+			periodRemainingPct: arniRemainingPercent(plan.periodLeftMicros, plan.periodGrantedMicros),
+			fiveHourRemainingShare: arniBudgetWindowRemainingShare(window(900_000, 1_800_000, 150, 150), true),
+			fiveHourRemainingPct: arniBudgetWindowRemainingPercent(window(900_000, 1_800_000, 150, 150), true),
+		}, {
+			active: true,
+			expired: undefined,
+			topUpClosed: true,
+			topUpOpenNoPlan: false,
+			topUpOpenExpired: false,
+			topUpOpenActive: true,
+			periodShare: 0.5,
+			totalWithPlan: 6_000_000,
+			availabilityWithPlan: { availableMicros: 1_800_000, limit: 'fiveHour', level: 'ok' },
+			availabilityNoLimits: { availableMicros: 6_000_000, limit: 'balance', level: 'ok' },
+			fiveHourLimits: true,
+			fiveHourShareIgnoreReq: 0,
+			periodRemainingPct: 50,
+			fiveHourRemainingShare: 0.5,
+			fiveHourRemainingPct: 50,
+		});
 	});
 });

@@ -1,6 +1,6 @@
-# Run Arni Code from source (Cursor)
+# Run ArniCode from source (Cursor)
 
-This repository is the Arni Code editor, a VS Code fork. Chat signs in with Yandex and talks to the shared Arni backend. You do not need a GitHub Copilot subscription.
+This repository is the ArniCode editor, a VS Code fork. Chat signs in with Yandex and talks to the shared Arni backend. You do not need a GitHub Copilot subscription.
 
 The first launch compiles the whole client. Plan a few hours and several gigabytes of disk. Later updates are a `git pull` plus a short recompile.
 
@@ -30,7 +30,7 @@ In Cursor: **File → Open Folder** and choose the `arni-code` directory. Open t
 
 That compound runs the task `Ensure Prelaunch Dependencies` (`node build/lib/preLaunch.ts`), then starts `scripts\code.bat`. On a clean checkout the task installs dependencies (`npm ci` when `node_modules` is missing), downloads Electron into `.build\electron`, compiles when `out\` is missing, and fetches built-in extensions. The task output is quiet. If the window does not appear, open **Terminal → Run Task** output and wait until that task finishes. The first run is long.
 
-The editor window is **Arni Code**. Its profile is `%USERPROFILE%\.vscode-oss-dev`, separate from Cursor and from a normal VS Code install. Sign in with your own Yandex account. Do not copy someone else's profile folder.
+The editor window is **ArniCode**. Its profile is `%USERPROFILE%\.vscode-oss-dev`, separate from Cursor and from a normal VS Code install. Sign in with your own Yandex account. Do not copy someone else's profile folder.
 
 The main process starts paused until the debugger attaches. Leave the **VS Code** compound selected so the attach configurations start with it. If a breakpoint leaves the window frozen, press Continue in the Debug toolbar.
 

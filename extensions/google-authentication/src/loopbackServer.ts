@@ -86,7 +86,7 @@ export class LoopbackServer {
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <title>Arni Code — Авторизация Google</title>
+  <title>ArniCode — Авторизация Google</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -128,7 +128,7 @@ export class LoopbackServer {
   <div class="card">
     <div class="icon">✅</div>
     <h1>Вход через Google выполнен!</h1>
-    <p>Авторизация в Arni Code прошла успешно.<br>Теперь вы можете закрыть эту страницу и вернуться в редактор.</p>
+    <p>Авторизация в ArniCode прошла успешно.<br>Теперь вы можете закрыть эту страницу и вернуться в редактор.</p>
   </div>
 </body>
 </html>`;
@@ -145,7 +145,7 @@ export class LoopbackServer {
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <title>Arni Code — Ошибка авторизации</title>
+  <title>ArniCode — Ошибка авторизации</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;

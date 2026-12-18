@@ -1,6 +1,6 @@
 # Desktop web search
 
-Arni Code exposes `search_web` as a shared Agent Host server tool, including for free and paid Arni models. It sends a trimmed `query` of at most 300 characters and returns at most five HTTP(S) links with titles and snippets. Titles and snippets are untrusted website content; the agent should cite the returned URLs and read the actual pages when snippets are insufficient or freshness matters.
+ArniCode exposes `search_web` as a shared Agent Host server tool, including for free and paid Arni models. It sends a trimmed `query` of at most 300 characters and returns at most five HTTP(S) links with titles and snippets. Titles and snippets are untrusted website content; the agent should cite the returned URLs and read the actual pages when snippets are insufficient or freshness matters.
 
 ## Authentication and requests
 

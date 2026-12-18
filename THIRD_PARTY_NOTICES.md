@@ -1,6 +1,6 @@
 # Third Party Notices
 
-Arni Code incorporates components from the open-source projects listed below.
+ArniCode incorporates components from the open-source projects listed below.
 The original copyright notices and licenses are included for your reference.
 
 ---
@@ -11,7 +11,7 @@ The original copyright notices and licenses are included for your reference.
 **License:** MIT License  
 **Copyright:** Copyright (c) Microsoft Corporation
 
-Arni Code is built upon Code - OSS, the open-source core of Visual Studio Code.
+ArniCode is built upon Code - OSS, the open-source core of Visual Studio Code.
 The Code - OSS source code is licensed under the MIT License.
 
 ```
@@ -46,7 +46,7 @@ SOFTWARE.
 **License:** Apache License 2.0  
 **Copyright:** Copyright (c) Alibaba Cloud / Qwen Team
 
-The built-in AI agent in Arni Code is inspired by and includes adapted components
+The built-in AI agent in ArniCode is inspired by and includes adapted components
 from the Qwen Code project. Qwen Code is licensed under the Apache License 2.0.
 
 ```
@@ -71,14 +71,14 @@ http://www.apache.org/licenses/LICENSE-2.0
 
 ## Disclaimer
 
-**Arni Code** is developed and maintained by **Arnion**.
+**ArniCode** is developed and maintained by **Arnion**.
 
-- Microsoft Corporation is not the developer, sponsor, or endorser of Arni Code.
-- Alibaba Cloud / QwenLM is not the developer, sponsor, or endorser of Arni Code.
+- Microsoft Corporation is not the developer, sponsor, or endorser of ArniCode.
+- Alibaba Cloud / QwenLM is not the developer, sponsor, or endorser of ArniCode.
 - "Visual Studio Code" and "VS Code" are trademarks of Microsoft Corporation.
 - "Qwen" is a trademark of Alibaba Cloud.
-- Arni Code does not use the official Visual Studio Code logo or branding.
-- Arni Code does not use the official Qwen Code logo or branding.
+- ArniCode does not use the official Visual Studio Code logo or branding.
+- ArniCode does not use the official Qwen Code logo or branding.
 
 Modifications to the original source code have been made by Arnion to create
 a distinct product with its own branding, features, and identity.
@@ -87,6 +87,6 @@ a distinct product with its own branding, features, and identity.
 
 ## Additional Third-Party Software
 
-Arni Code includes numerous third-party open-source libraries and components.
+ArniCode includes numerous third-party open-source libraries and components.
 For a complete list, see the `ThirdPartyNotices.txt` file included with the
 Code-OSS source distribution, which covers all Node.js and Electron dependencies.

@@ -186,6 +186,24 @@
 	gap: 4px;
 }
 
+.monaco-workbench .part.titlebar > .sessions-titlebar-container > .titlebar-left > .sessions-titlebar-brand {
+	order: 3;
+	margin-left: 8px;
+	font-size: var(--vscode-fontSize-label1);
+	font-weight: var(--vscode-fontWeight-semiBold);
+	color: var(--vscode-titleBar-activeForeground, var(--vscode-foreground));
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	user-select: none;
+	-webkit-app-region: drag;
+	pointer-events: none;
+}
+
+.monaco-workbench .part.titlebar.inactive > .sessions-titlebar-container > .titlebar-left > .sessions-titlebar-brand {
+	color: var(--vscode-titleBar-inactiveForeground, var(--vscode-descriptionForeground));
+}
+
 /* Remove the titlebar shadow in agent sessions */
 .agent-sessions-workbench.monaco-workbench .part.titlebar {
 	box-shadow: none;

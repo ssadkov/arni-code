@@ -45,9 +45,28 @@ function activeModelBonus(bonus: ArniModelBonus | null | undefined): ArniModelBo
 	return bonus && !bonus.expired && bonus.balanceMicros > 0 && Date.parse(bonus.expiresAt) > Date.now() ? bonus : undefined;
 }
 
+interface ArniTariffPlan {
+	readonly id: string;
+	readonly title: string;
+	readonly active?: boolean;
+	readonly paidUntil: string | null;
+	readonly periodEndsAt: string | null;
+	readonly periodLeftMicros: number;
+	readonly periodGrantedMicros: number;
+	readonly amazonLeftMicros: number;
+	readonly amazonGrantedMicros?: number;
+}
+
+function activeArniPlan(plan: ArniTariffPlan | null | undefined): ArniTariffPlan | undefined {
+	if (!plan) { return undefined; }
+	const active = typeof plan.active === 'boolean' ? plan.active : Boolean(plan.paidUntil && Date.parse(plan.paidUntil) > Date.now());
+	return active ? plan : undefined;
+}
+
 interface ArniBudget {
 	enabled: boolean;
 	expired: boolean;
+	limitsEnabled?: boolean;
 	balanceMicros: number;
 	validUntil: string;
 	fiveHour: ArniBudgetWindow;
@@ -59,6 +78,8 @@ type ArniBillingRates = Partial<Record<'RUB' | 'KZT', number | null>>;
 
 interface ArniAccount {
 	budget?: ArniBudget | null;
+	tariffPlan?: ArniTariffPlan | null;
+	plansOpen?: boolean;
 	freeSteps?: { used: number; limit: number; remaining: number; resetsAt: string; total: number };
 	billingRates?: ArniBillingRates;
 }
@@ -229,6 +250,8 @@ export class OpenRouterLMProvider extends AbstractOpenAICompatibleLMProvider {
 	private _billingRates: ArniBillingRates | undefined;
 	private _managedAccount: boolean | undefined;
 	private _bonusLabelKey: string | undefined;
+	private _planKey: string | undefined;
+	private _plansOpen = false;
 	private _accountRefresh = 0;
 	private readonly _disposables = new DisposableStore();
 	private readonly _onDidChangeLanguageModelChatInformation = this._disposables.add(new vscode.EventEmitter<void>());
@@ -268,6 +291,8 @@ export class OpenRouterLMProvider extends AbstractOpenAICompatibleLMProvider {
 					this._activeChatId = undefined;
 					this._managedAccount = undefined;
 					this._bonusLabelKey = undefined;
+					this._planKey = undefined;
+					this._plansOpen = false;
 					this._accountRefresh++;
 					this._freeStepsItem?.hide();
 					this._onDidChangeLanguageModelChatInformation.fire();
@@ -376,7 +401,7 @@ export class OpenRouterLMProvider extends AbstractOpenAICompatibleLMProvider {
 		}
 	}
 
-	private showBudget(budget: ArniBudget): void {
+	private showBudget(budget: ArniBudget, tariffPlan?: ArniTariffPlan | null): void {
 		try {
 			if (!this._freeStepsItem) {
 				this._freeStepsItem = this._disposables.add(vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100));
@@ -384,15 +409,49 @@ export class OpenRouterLMProvider extends AbstractOpenAICompatibleLMProvider {
 			}
 			const money = (micros: number) => this.money(micros);
 			this._freeStepsItem.command = 'arni.showApiUsage';
-			const available = Math.max(0, Math.min(budget.balanceMicros, budget.fiveHour.limitMicros - budget.fiveHour.usedMicros, budget.weekly.limitMicros - budget.weekly.usedMicros));
+			const activePlan = activeArniPlan(tariffPlan);
+			const remainingPct = (left: number, total: number) => total > 0 ? Math.max(0, Math.min(100, Math.round(left / total * 100))) : 0;
+			const totalSpendable = Math.max(0, budget.balanceMicros) + (activePlan ? Math.max(0, activePlan.periodLeftMicros) : 0);
+			const available = budget.limitsEnabled === false
+				? totalSpendable
+				: Math.max(0, Math.min(totalSpendable, budget.fiveHour.limitMicros - budget.fiveHour.usedMicros, budget.weekly.limitMicros - budget.weekly.usedMicros));
+			const periodPct = activePlan ? remainingPct(activePlan.periodLeftMicros, activePlan.periodGrantedMicros) : 0;
 			this._freeStepsItem.text = budget.expired
 				? `$(warning) ${vscode.l10n.t('Срок доступа истёк')}` : !budget.enabled
-					? `$(warning) ${vscode.l10n.t('Доступ приостановлен')}` : `$(sparkle) ${vscode.l10n.t('API {0}', money(available))}`;
-			const windowText = (window: ArniBudgetWindow) => vscode.l10n.t('{0} из {1}; запросы {2}/{3}; сброс: {4}',
-				money(window.usedMicros), money(window.limitMicros), window.requests, window.requestLimit,
-				window.resetsAt ? new Date(window.resetsAt).toLocaleString() : vscode.l10n.t('после первого запроса'));
-			this._freeStepsItem.tooltip = vscode.l10n.t('Бюджет API: {0}\n5 часов: {1}\nНеделя: {2}\nДоступ до: {3}',
-				money(budget.balanceMicros), windowText(budget.fiveHour), windowText(budget.weekly), new Date(budget.validUntil).toLocaleString());
+					? `$(warning) ${vscode.l10n.t('Доступ приостановлен')}`
+					: activePlan
+						? `$(sparkle) ${activePlan.title} · ${periodPct}%`
+						: `$(sparkle) ${vscode.l10n.t('API {0}', money(available))}`;
+			const windowText = (window: ArniBudgetWindow) => activePlan
+				? vscode.l10n.t('осталось {0}% · сброс: {1}',
+					remainingPct(window.limitMicros - window.usedMicros, window.limitMicros),
+					window.resetsAt ? new Date(window.resetsAt).toLocaleString() : vscode.l10n.t('после первого запроса'))
+				: vscode.l10n.t('{0} из {1}; запросы {2}/{3}; сброс: {4}',
+					money(window.usedMicros), money(window.limitMicros), window.requests, window.requestLimit,
+					window.resetsAt ? new Date(window.resetsAt).toLocaleString() : vscode.l10n.t('после первого запроса'));
+			const lines: string[] = [];
+			if (activePlan) {
+				lines.push(vscode.l10n.t('Тариф «{0}»: осталось {1}%', activePlan.title, periodPct));
+				if (activePlan.amazonLeftMicros > 0) {
+					lines.push((activePlan.amazonGrantedMicros ?? 0) > 0
+						? vscode.l10n.t('Бонус Amazon: осталось {0}%', remainingPct(activePlan.amazonLeftMicros, activePlan.amazonGrantedMicros!))
+						: vscode.l10n.t('Бонус Amazon: {0}', money(activePlan.amazonLeftMicros)));
+				}
+				if (budget.balanceMicros > 0) {
+					lines.push(vscode.l10n.t('Доп. баланс: {0}', money(budget.balanceMicros)));
+				}
+			} else {
+				lines.push(vscode.l10n.t('Бюджет API: {0}', money(budget.balanceMicros)));
+			}
+			if (budget.limitsEnabled !== false) {
+				lines.push(vscode.l10n.t('5 часов: {0}', windowText(budget.fiveHour)));
+				lines.push(vscode.l10n.t('Неделя: {0}', windowText(budget.weekly)));
+			}
+			const untilIso = activePlan?.paidUntil ?? budget.validUntil;
+			if (untilIso) {
+				lines.push(vscode.l10n.t('Доступ до: {0}', new Date(untilIso).toLocaleString()));
+			}
+			this._freeStepsItem.tooltip = lines.join('\n');
 			this._freeStepsItem.show();
 		} catch { /* vscode.window is unavailable in unit tests. */ }
 	}
@@ -432,15 +491,18 @@ export class OpenRouterLMProvider extends AbstractOpenAICompatibleLMProvider {
 				const data = await response.json() as { user?: ArniAccount };
 				if (refresh !== this._accountRefresh) { return; }
 				this._billingRates = data.user?.billingRates;
+				this._plansOpen = Boolean(data.user?.plansOpen);
 				const wasManaged = this._managedAccount;
 				const previousBonusLabelKey = this._bonusLabelKey;
+				const previousPlanKey = this._planKey;
 				this._managedAccount = Boolean(data.user?.budget);
 				const bonus = data.user?.budget?.enabled ? activeModelBonus(data.user.budget.bonus) : undefined;
-				this._bonusLabelKey = bonus ? `${this.money(bonus.balanceMicros)}|${bonus.expiresAt}` : undefined;
-				if (wasManaged !== undefined && (wasManaged !== this._managedAccount || previousBonusLabelKey !== this._bonusLabelKey)) {
+				this._bonusLabelKey = bonus ? '1' : undefined;
+				this._planKey = data.user?.tariffPlan ? `${data.user.tariffPlan.id}|${data.user.tariffPlan.active ?? ''}|${data.user.tariffPlan.amazonLeftMicros > 0}` : undefined;
+				if (wasManaged !== undefined && (wasManaged !== this._managedAccount || previousBonusLabelKey !== this._bonusLabelKey || previousPlanKey !== this._planKey)) {
 					this._onDidChangeLanguageModelChatInformation.fire();
 				}
-				if (data.user?.budget) { this.showBudget(data.user.budget); }
+				if (data.user?.budget) { this.showBudget(data.user.budget, data.user.tariffPlan); }
 				else { this.showFreeSteps(data.user?.freeSteps); }
 				const chatId = this._activeChatId;
 				if (chatId) {
@@ -501,6 +563,10 @@ export class OpenRouterLMProvider extends AbstractOpenAICompatibleLMProvider {
 			return new Error(ARNI_USER_ERROR_PREFIX + error.message);
 		}
 		if (error.name === 'ChatQuotaExceeded') {
+			if (this._plansOpen) {
+				void this.offerPlanChoice();
+				return new Error(ARNI_USER_ERROR_PREFIX + vscode.l10n.t('Эта модель доступна по тарифу. Выберите тариф или бесплатную модель.'));
+			}
 			// The 402 message is replaced by Copilot's quota text on the way here.
 			void this.offerProWaitlist();
 			return new Error(ARNI_USER_ERROR_PREFIX + vscode.l10n.t('Эта модель будет доступна в тарифе Pro. Выберите бесплатную модель.'));
@@ -513,7 +579,7 @@ export class OpenRouterLMProvider extends AbstractOpenAICompatibleLMProvider {
 
 	private budgetErrorText(error: IArniBudgetError): string {
 		if (error.code === 'insufficient_budget') {
-			return vscode.l10n.t('Бюджета API не хватает на этот запрос. Выберите бесплатную модель или обратитесь к администратору.');
+			return vscode.l10n.t('Бюджета API не хватает на этот запрос. Выберите бесплатную модель или откройте тариф.');
 		}
 		const reset = error.resetsAt ? vscode.l10n.t('Сброс: {0}.', error.resetsAt.toLocaleString()) : '';
 		return error.code === 'five_hour_limit'
@@ -524,12 +590,27 @@ export class OpenRouterLMProvider extends AbstractOpenAICompatibleLMProvider {
 	private async offerFreeModel(): Promise<void> {
 		try {
 			const choose = vscode.l10n.t('Выбрать модель');
+			const plan = vscode.l10n.t('Тариф');
 			const usage = vscode.l10n.t('Расходы API');
-			const choice = await vscode.window.showWarningMessage(vscode.l10n.t('Лимит API исчерпан. Бесплатные модели продолжают работать.'), choose, usage);
+			const choice = await vscode.window.showWarningMessage(vscode.l10n.t('Лимит API исчерпан. Бесплатные модели продолжают работать.'), choose, plan, usage);
 			if (choice === choose) {
 				await vscode.commands.executeCommand('workbench.action.chat.openModelPicker');
+			} else if (choice === plan) {
+				await vscode.env.openExternal(vscode.Uri.parse('https://chat.arnion.kz/#plan'));
 			} else if (choice === usage) {
 				await this.showApiUsage();
+			}
+		} catch {
+			// vscode.window is unavailable in unit tests
+		}
+	}
+
+	private async offerPlanChoice(): Promise<void> {
+		try {
+			const openPlan = vscode.l10n.t('Выбрать тариф');
+			const choice = await vscode.window.showInformationMessage(vscode.l10n.t('Платные модели доступны по тарифу.'), openPlan);
+			if (choice === openPlan) {
+				await vscode.env.openExternal(vscode.Uri.parse('https://chat.arnion.kz/#plan'));
 			}
 		} catch {
 			// vscode.window is unavailable in unit tests
@@ -814,30 +895,29 @@ export class OpenRouterLMProvider extends AbstractOpenAICompatibleLMProvider {
 		// non-positive prompt budget.
 		const requestedMaxOutputTokens = openRouterModelData.top_provider.max_completion_tokens ?? DEFAULT_MAX_OUTPUT_TOKENS;
 		const maxOutputTokens = Math.min(requestedMaxOutputTokens, Math.floor(contextWindow / 2));
-		const price = openRouterModelData.pricing;
-		const rates = price && [price.prompt, price.completion].map(value => Number((Number(value) * 1_000_000).toFixed(6)));
 		const free = openRouterModelData.arni_free ?? isFreeOpenRouterModel(openRouterModelData);
-		const priceLabel = !free && rates?.every(value => Number.isFinite(value) && value >= 0)
-			? vscode.l10n.t(' · {0} / {1} за 1М вх./вых.', this.money(rates[0] * 1_000_000, 6), this.money(rates[1] * 1_000_000, 6)) : '';
+		const bonus = activeModelBonus(openRouterModelData.arni_bonus);
+		const tierLabel = free
+			? vscode.l10n.t('Бесплатно')
+			: bonus
+				? vscode.l10n.t('Бесплатный бонус')
+				: vscode.l10n.t('По тарифу');
 		const modalities = openRouterModelData.architecture?.input_modalities;
 		const labels = openRouterModelData.arni_provider || free ? [
-			free ? vscode.l10n.t('Бесплатно · {0}', this.money(0)) : vscode.l10n.t('Платная'),
+			tierLabel,
 			// Say so up front: sending a picture to a text-only model fails with "vision_unavailable". An older backend sends no modalities and gets no label.
 			...(modalities?.includes('image') ? [vscode.l10n.t('Изображения')] : modalities ? [vscode.l10n.t('Без изображений')] : []),
 			...(openRouterModelData.arni_cache ? [vscode.l10n.t('Кэш')] : []),
 			// The API answers a red free model with another free model; say so before the user picks it.
 			...(free && openRouterModelData.arni_traffic === 'red' ? [vscode.l10n.t('Перегружена, ответит другая')] : []),
 		].join(' · ') : '';
-		const source = openRouterModelData.arni_provider === 'bedrock' ? 'AWS Bedrock' : openRouterModelData.arni_provider === 'openrouter' ? 'OpenRouter' : undefined;
-		const bonus = activeModelBonus(openRouterModelData.arni_bonus);
+		const source = openRouterModelData.arni_provider === 'bedrock' ? 'Amazon' : openRouterModelData.arni_provider === 'openrouter' ? 'OpenRouter' : undefined;
 		const modelName = openRouterModelData.arni_bonus
 			? openRouterModelData.name.replace(/ · бонус \$[\d.]+ до \d{2}\.\d{2}$/, '')
 			: openRouterModelData.name;
 		const name = source ? vscode.l10n.t('{0} · {1}', source, modelName) : modelName;
-		const bonusLabel = bonus ? vscode.l10n.t(' · Бонус {0} до {1}', this.money(bonus.balanceMicros),
-			new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', timeZone: 'Asia/Almaty' }).format(new Date(bonus.expiresAt))) : '';
 		return {
-			name: name + bonusLabel + priceLabel + (labels ? ` · ${labels}` : ''),
+			name: name + (labels ? ` · ${labels}` : ''),
 			toolCalling: supportedParameters.includes('tools'),
 			vision: openRouterModelData.architecture?.input_modalities?.includes('image') ?? false,
 			maxInputTokens: contextWindow - maxOutputTokens,
