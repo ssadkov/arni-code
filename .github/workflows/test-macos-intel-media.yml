@@ -1,0 +1,65 @@
+name: Test macOS Intel media skills
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/build-macos.yml'
+      - '.github/workflows/test-macos-intel-media.yml'
+      - 'scripts/test-media-toolkit.py'
+      - 'scripts/test-greenscreen-skill.py'
+      - 'scripts/test-docx-fill-skill.py'
+      - 'src/vs/sessions/skills/media-toolkit/**'
+      - 'src/vs/sessions/skills/greenscreen-preview/**'
+      - 'src/vs/sessions/skills/docx-fill/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  media-intel:
+    name: Media skills on macos-15-intel
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Install prebuilt FFmpeg with libass
+        run: |
+          set -euo pipefail
+          FFMPEG_DIR="$RUNNER_TEMP/ffmpeg-static"
+          mkdir -p "$FFMPEG_DIR"
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 \
+            -o "$FFMPEG_DIR/ffmpeg.zip" \
+            "https://ffmpeg.martin-riedl.de/download/macos/amd64/1795212433_9.1/ffmpeg.zip"
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 \
+            -o "$FFMPEG_DIR/ffprobe.zip" \
+            "https://ffmpeg.martin-riedl.de/download/macos/amd64/1795212433_9.1/ffprobe.zip"
+          echo "35b3d82cccc2c1d644d49d15f5e57eb913a08ef68f798042c90eecec62c51f1e  $FFMPEG_DIR/ffmpeg.zip" | shasum -a 256 -c -
+          echo "41ca7b7cba7992e33f1da3f1bf54db8ec103a4d387b1bfac3162062e8b1074ad  $FFMPEG_DIR/ffprobe.zip" | shasum -a 256 -c -
+          unzip -o "$FFMPEG_DIR/ffmpeg.zip" -d "$FFMPEG_DIR"
+          unzip -o "$FFMPEG_DIR/ffprobe.zip" -d "$FFMPEG_DIR"
+          chmod +x "$FFMPEG_DIR/ffmpeg" "$FFMPEG_DIR/ffprobe"
+          xattr -dr com.apple.quarantine "$FFMPEG_DIR/ffmpeg" "$FFMPEG_DIR/ffprobe" || true
+          echo "$FFMPEG_DIR" >> "$GITHUB_PATH"
+          export PATH="$FFMPEG_DIR:$PATH"
+          ffmpeg -hide_banner -version
+          ffprobe -hide_banner -version
+          ffmpeg -hide_banner -filters > "$RUNNER_TEMP/ffmpeg-filters.txt"
+          grep -E '[[:space:]]subtitles[[:space:]]' "$RUNNER_TEMP/ffmpeg-filters.txt"
+
+      - name: Test media skill with native macOS FFmpeg
+        run: |
+          set -euo pipefail
+          python3 src/vs/sessions/skills/media-toolkit/scripts/media.py doctor
+          python3 src/vs/sessions/skills/greenscreen-preview/scripts/greenscreen.py doctor
+          python3 scripts/test-greenscreen-skill.py
+          python3 -m pip install --quiet --break-system-packages python-docx pymupdf
+          python3 scripts/test-docx-fill-skill.py
+          python3 scripts/test-media-toolkit.py
