@@ -60,6 +60,8 @@ jobs:
           python3 src/vs/sessions/skills/media-toolkit/scripts/media.py doctor
           python3 src/vs/sessions/skills/greenscreen-preview/scripts/greenscreen.py doctor
           python3 scripts/test-greenscreen-skill.py
-          python3 -m pip install --quiet --break-system-packages python-docx pymupdf
+          # PyMuPDF 2.x publishes no macOS Intel wheel. An unpinned install
+          # walks source distributions and can spend tens of minutes.
+          python3 -m pip install --quiet --break-system-packages --only-binary=pymupdf python-docx 'pymupdf==1.28.2'
           python3 scripts/test-docx-fill-skill.py
           python3 scripts/test-media-toolkit.py
