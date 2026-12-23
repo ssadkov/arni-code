@@ -1,6 +1,6 @@
 {
   "client_id": "https://code.arnion.ru/oauth/client-metadata.json",
-  "client_name": "ArniCode",
+  "client_name": "Arni Code",
   "client_uri": "https://code.arnion.ru/",
   "logo_uri": "https://code.arnion.ru/assets/arni-mark.png",
   "application_type": "native",

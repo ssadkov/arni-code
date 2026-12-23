@@ -208,7 +208,7 @@ export class TitlebarPart extends Part implements ITitlebarPart {
 			toolbarOptions: { primaryGroup: () => true },
 		}));
 		const brandLabel = append(this.leftContent, $('span.sessions-titlebar-brand'));
-		brandLabel.textContent = 'ArniCode';
+		brandLabel.textContent = 'Arni Code';
 
 		// Center section: [nav toolbar] [command center box] [actions toolbar]
 		// All live inside .titlebar-center so the cluster is window-centered.

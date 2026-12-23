@@ -56,8 +56,8 @@ suite('Sessions - Account Menu', () => {
 		let opened = false;
 		renderAccountProductVersion(panel, 'Arni Code', '1.0.21', store, () => { opened = true; });
 		const about = panel.querySelector<HTMLButtonElement>('button.arni-product-version');
-		assert.strictEqual(about?.textContent, 'ArniCode 1.0.21');
-		assert.strictEqual(about?.getAttribute('aria-label'), 'About ArniCode 1.0.21');
+		assert.strictEqual(about?.textContent, 'Arni Code 1.0.21');
+		assert.strictEqual(about?.getAttribute('aria-label'), 'About Arni Code 1.0.21');
 		about!.click();
 		assert.strictEqual(opened, true);
 	});

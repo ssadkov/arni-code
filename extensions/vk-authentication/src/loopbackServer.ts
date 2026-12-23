@@ -84,7 +84,7 @@ export class LoopbackServer {
     }
 
     private sendSuccessResponse(res: ServerResponse) {
-        this.sendHtml(res, 200, 'Вход через VK выполнен', 'Авторизация в ArniCode прошла успешно. Можно закрыть эту страницу.');
+        this.sendHtml(res, 200, 'Вход через VK выполнен', 'Авторизация в Arni Code прошла успешно. Можно закрыть эту страницу.');
     }
 
     private sendErrorResponse(res: ServerResponse, message: string) {
