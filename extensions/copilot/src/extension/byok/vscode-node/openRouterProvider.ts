@@ -321,7 +321,7 @@ export class OpenRouterLMProvider extends AbstractOpenAICompatibleLMProvider {
 	public createImageTool(): ArniImageTool {
 		return new ArniImageTool(this._fetcherService, async () => {
 			const token = await this.resolveArniApiKey(false);
-			if (!token) { throw new Error(vscode.l10n.t('Sign in to Arni Code to generate images.')); }
+			if (!token) { throw new Error(vscode.l10n.t('Sign in to ArniCode to generate images.')); }
 			return { token, apiBase: this._reachableApiBase ?? this.getBackendApiCandidates()[0] };
 		});
 	}

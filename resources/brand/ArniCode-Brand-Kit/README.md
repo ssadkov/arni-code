@@ -17,4 +17,4 @@
 - `arnicode-square-transparent-1024.png` — знак сверху, подпись снизу, прозрачный фон.
 - `arnicode-square-dark-1024.png` — знак сверху, подпись снизу, тёмный фон.
 
-Прежний знак AC. Название пишется с пробелом: **Arni Code**. Действующие иконки (синяя звезда) создаёт `scripts/generate-brand-icons.py`.
+Прежний знак AC. Название пишется без пробела: **ArniCode**. Действующие иконки (синяя звезда) создаёт `scripts/generate-brand-icons.py`.

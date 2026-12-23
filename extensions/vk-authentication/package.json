@@ -1,7 +1,7 @@
 {
     "name": "vk-authentication",
     "displayName": "VK Authentication",
-    "description": "VK ID authentication provider for Arni Code",
+    "description": "VK ID authentication provider for ArniCode",
     "publisher": "arnion",
     "version": "1.0.0",
     "license": "MIT",

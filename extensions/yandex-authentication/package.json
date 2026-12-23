@@ -1,7 +1,7 @@
 {
     "name":  "yandex-authentication",
     "displayName":  "Yandex Authentication",
-    "description":  "Yandex ID authentication provider for Arni Code",
+    "description":  "Yandex ID authentication provider for ArniCode",
     "publisher":  "arnion",
     "version":  "1.0.0",
     "license":  "MIT",

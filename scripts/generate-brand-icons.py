@@ -1,9 +1,9 @@
 # Copyright (c) Microsoft Corporation. All rights reserved.
 # Licensed under the MIT License. See License.txt in the project root for license information.
 
-"""Generate every Arni Code icon from the Arni star in the Arni Code blue.
+"""Generate every ArniCode icon from the Arni star in the ArniCode blue.
 
-The star is the shared Arni mark. Arni is violet, Arni Code is blue.
+The star is the shared Arni mark. Arni is violet, ArniCode is blue.
 Run from anywhere: python scripts/generate-brand-icons.py (requires Pillow).
 """
 

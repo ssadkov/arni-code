@@ -1,7 +1,7 @@
 {
     "name": "google-authentication",
     "displayName": "Google Authentication",
-    "description": "Google sign-in provider for Arni Code",
+    "description": "Google sign-in provider for ArniCode",
     "publisher": "arnion",
     "version": "1.0.0",
     "license": "MIT",

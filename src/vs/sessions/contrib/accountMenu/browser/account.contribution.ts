@@ -128,7 +128,8 @@ export function shouldShowAccountPanelSummary(state: Pick<IAccountTitleBarState,
 
 /** Quiet product version. Activating it opens the full About dialog. */
 export function renderAccountProductVersion(panel: HTMLElement, productName: string, version: string, store: Pick<DisposableStore, 'add'>, onOpen: () => void): void {
-	const label = `${productName} ${version}`.trim();
+	const normalizedName = productName.replace(/\bArni Code\b/g, 'ArniCode');
+	const label = `${normalizedName} ${version}`.trim();
 	const about = append(panel, $('button.arni-product-version', {
 		type: 'button',
 		title: localize('arni.aboutProductVersion', "About"),
