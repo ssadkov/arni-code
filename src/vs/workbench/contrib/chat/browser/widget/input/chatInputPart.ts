@@ -724,6 +724,11 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 		return this._currentLanguageModel.get()?.identifier;
 	}
 
+	/** The model id to send with a request; see {@link ChatInputModelSelectionController.getRequestModelId}. */
+	get requestLanguageModel(): string | undefined {
+		return this._modelSelectionController.getRequestModelId();
+	}
+
 	get selectedLanguageModel(): IObservable<ILanguageModelChatMetadataAndIdentifier | undefined> {
 		return this._currentLanguageModel;
 	}

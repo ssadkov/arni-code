@@ -3678,7 +3678,7 @@ export class ChatWidget extends Disposable implements IChatWidget {
 	// Keep the selected model and its editor-scoped configuration together so
 	// resend/confirmation flows preserve custom per-model settings.
 	getSelectedModelRequestOptions(): Pick<IChatSendRequestOptions, 'userSelectedModelId' | 'userSelectedModelConfiguration'> {
-		const modelId = this.input.currentLanguageModel;
+		const modelId = this.input.requestLanguageModel;
 		return {
 			userSelectedModelId: modelId,
 			userSelectedModelConfiguration: modelId ? this.input.getModelConfiguration(modelId) : undefined,
