@@ -503,7 +503,7 @@ suite('ByokLmProxyService', () => {
 			secondRequestTools: ['view', 'tilda-get_projects', 'search_tools'],
 			replayedSearch: [{ type: 'function_call' }, { type: 'function_call_output', output: 'Loaded 1 tool(s); you can call them now:' }],
 			output: [{ type: 'function_call', name: 'tilda-get_projects' }],
-			inputTokens: 300,
+			inputTokens: 200,
 		});
 	});
 
