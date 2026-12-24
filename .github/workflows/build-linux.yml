@@ -1,0 +1,159 @@
+name: Build ArniCode — Linux x64
+
+# Builds test packages only: nothing here publishes a release.
+on:
+  push:
+    branches:
+      # A workflow can be started by hand only once it is on the default branch.
+      - 'feat/linux-build'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-linux:
+    name: Build Linux x64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      VSCODE_ARCH: x64
+      npm_config_arch: x64
+      APP_DIR: ${{ github.workspace }}/../ArniCode-linux-x64
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Install system packages
+        run: |
+          set -e
+          ./build/azure-pipelines/linux/apt-retry.sh sudo apt-get update
+          ./build/azure-pipelines/linux/apt-retry.sh sudo apt-get install -y pkg-config xvfb libgtk-3-0 libxkbfile-dev libkrb5-dev libgbm1 fakeroot
+
+      - name: Install build dependencies
+        working-directory: build
+        run: npm ci
+
+      # The sysroot keeps native modules usable on glibc 2.28 and newer.
+      - name: Install dependencies
+        run: |
+          set -e
+          source ./build/azure-pipelines/linux/setup-env.sh
+          node build/npm/preinstall.ts
+          for i in 1 2 3; do
+            npm ci && break
+            if [ $i -eq 3 ]; then exit 1; fi
+            sleep 15
+          done
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+
+      - name: Test billing client compatibility
+        working-directory: extensions/copilot
+        run: npm run test:unit -- src/extension/byok/vscode-node/test/openRouterProvider.spec.ts src/extension/byok/node/test/openAIEndpoint.spec.ts src/extension/prompts/node/panel/test/toolCalling.spec.ts
+
+      - name: Build bundled Arni extensions
+        env:
+          GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
+        run: |
+          set -e
+          for dir in extensions/arni-agent extensions/yandex-authentication extensions/vk-authentication extensions/google-authentication; do
+            echo "Building $dir"
+            (cd "$dir" && npm install && if [ -f esbuild.js ]; then node esbuild.js --production; fi)
+          done
+
+      - name: Build ArniCode (production)
+        run: npm run gulp vscode-linux-x64-min
+
+      - name: Verify bundled billing client
+        run: node scripts/verify-billing-package.mjs "$APP_DIR/resources/app" artifacts/linux/build-manifest-linux-x64.json x64
+
+      - name: Verify packaged extension SDK startup
+        run: node scripts/test-packaged-extension-sdk.mjs "$APP_DIR/resources/app" "$APP_DIR/arni-code"
+
+      - name: Build packages
+        run: |
+          set -euo pipefail
+          npm run gulp vscode-linux-x64-prepare-deb
+          npm run gulp vscode-linux-x64-build-deb
+          mkdir -p artifacts/linux
+          cp .build/linux/deb/amd64/deb/*.deb artifacts/linux/ArniCode-linux-x64.deb
+          tar -czf artifacts/linux/ArniCode-linux-x64.tar.gz -C "$(dirname "$APP_DIR")" --transform 's/^ArniCode-linux-x64/ArniCode/' ArniCode-linux-x64
+          (cd artifacts/linux && sha256sum *.deb *.tar.gz | tee SHA256SUMS-linux-x64.txt)
+
+      - name: Upload .deb
+        uses: actions/upload-artifact@v4
+        with:
+          name: ArniCode-linux-x64-deb
+          path: artifacts/linux/*.deb
+          if-no-files-found: error
+
+      - name: Upload archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: ArniCode-linux-x64-tar
+          path: |
+            artifacts/linux/*.tar.gz
+            artifacts/linux/*.txt
+            artifacts/linux/*.json
+          if-no-files-found: error
+
+  # LMDE 7 is built on Debian 13 and LMDE 6 on Debian 12.
+  try-package:
+    name: Install and start on ${{ matrix.image }}
+    needs: build-linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['debian:13', 'debian:12', 'ubuntu:24.04']
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: ArniCode-linux-x64-*
+          merge-multiple: true
+          path: packages
+
+      - name: Allow the Chromium sandbox in the container
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Install, start and remove
+        run: |
+          mkdir -p shots && chmod 777 shots
+          docker run --rm --privileged --shm-size=1g \
+            -v "$PWD/packages:/packages:ro" -v "$PWD/scripts:/scripts:ro" -v "$PWD/shots:/shots" \
+            -e EXPECTED_COMMIT="$GITHUB_SHA" ${{ matrix.image }} bash /scripts/test-linux-package.sh
+
+      - name: Name screenshots
+        if: always()
+        id: shots
+        run: echo "name=screenshots-$(echo '${{ matrix.image }}' | tr ':' '-')" >> "$GITHUB_OUTPUT"
+
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.shots.outputs.name }}
+          path: shots
