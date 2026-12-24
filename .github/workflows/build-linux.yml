@@ -79,6 +79,11 @@ jobs:
             (cd "$dir" && npm install && if [ -f esbuild.js ]; then node esbuild.js --production; fi)
           done
 
+      - name: Test native runtime packaging filters
+        run: |
+          node --test build/lib/test/copilot.test.ts
+          node --test scripts/test-packaged-copilot-runtime.mjs
+
       - name: Build ArniCode (production)
         run: npm run gulp vscode-linux-x64-min
 

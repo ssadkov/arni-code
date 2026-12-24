@@ -68,12 +68,12 @@ suite('copilot', () => {
 			'!node_modules/@github/copilot-linux-x64/prebuilds/*/computer.node',
 			'!node_modules/@github/copilot-linux-x64/prebuilds/*/keytar.node',
 			'!node_modules/@github/copilot-linux-x64/prebuilds/*/mediaremote-adapter/**',
-			'!node_modules/@github/copilot-linux-x64/prebuilds/*/cli-native.node',
 		]);
 		assertCopilotPlatformPackageIncludes(files, 'node_modules/@github/copilot-linux-x64', [
 			'index.js',
 			'app.js',
 			'prebuilds/linux-x64/runtime.node',
+			'prebuilds/linux-x64/cli-native.node',
 			'prebuilds/linux-x64/pty.node',
 		]);
 		assertCopilotStandaloneExecutableExcluded(files, 'node_modules/@github/copilot-linux-x64');
@@ -101,7 +101,6 @@ suite('copilot', () => {
 			'!node_modules/@github/copilot-linuxmusl-x64/prebuilds/*/computer.node',
 			'!node_modules/@github/copilot-linuxmusl-x64/prebuilds/*/keytar.node',
 			'!node_modules/@github/copilot-linuxmusl-x64/prebuilds/*/mediaremote-adapter/**',
-			'!node_modules/@github/copilot-linuxmusl-x64/prebuilds/*/cli-native.node',
 		]);
 		assertCopilotPlatformPackageIncludes(files, 'node_modules/@github/copilot-linuxmusl-x64', [
 			'index.js',
@@ -441,11 +440,6 @@ function assertOptionalCopilotNativeDependenciesExcluded(patterns: string[], pac
 	assert(!matchesGlob(`${packageDir}/prebuilds/linux-x64/keytar.node`, patterns), 'keytar.node');
 	assert(patterns.includes(`!${packageDir}/prebuilds/*/mediaremote-adapter/**`), 'mediaremote-adapter');
 	assert(!matchesGlob(`${packageDir}/prebuilds/darwin-arm64/mediaremote-adapter/MediaRemoteAdapter.framework/MediaRemoteAdapter`, patterns), 'mediaremote-adapter');
-
-	if (!packageDir.includes('win32') && !packageDir.includes('darwin')) {
-		assert(patterns.includes(`!${packageDir}/prebuilds/*/cli-native.node`), 'cli-native.node');
-		assert(!matchesGlob(`${packageDir}/prebuilds/linux-x64/cli-native.node`, patterns), 'cli-native.node');
-	}
 }
 
 function matchesGlob(file: string, patterns: string[]): boolean {

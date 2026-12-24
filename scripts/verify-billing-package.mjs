@@ -17,7 +17,7 @@ assert.equal(product.quality, 'stable', 'Update channel must be included');
 assert.equal(product.updateUrl, 'https://api.arnion.ru', 'The product update feed must be included');
 const extensions = [];
 const skills = [];
-const nativeRuntime = process.platform === 'darwin' ? verifyPackagedCopilotRuntime(app, architecture) : [];
+const nativeRuntime = process.platform === 'win32' ? [] : verifyPackagedCopilotRuntime(app, architecture, process.platform);
 for (const name of ARNI_LIBRARY_SKILLS) {
 	const source = path.join(import.meta.dirname, '../src/vs/sessions/skills', name);
 	const version = fs.readFileSync(path.join(source, 'SKILL.md'), 'utf8').match(/^\s+version:\s*(\S+)/m)?.[1];

@@ -115,8 +115,10 @@ const copilotOptionalNativePayloadDirs = [
 	'webview',
 ];
 
-function getCopilotOptionalNativePayloadFiles(platform: string): string[] {
-	const files = [
+function getCopilotOptionalNativePayloadFiles(): string[] {
+	// `cli-native.node` is not listed: the CLI loads it during startup on every
+	// platform, before any model request, so it must stay in the package.
+	return [
 		// Computer Use ships under plugins/computer-use/** in current
 		// @github/copilot platform packages. Do not productize it.
 		'plugins/computer-use/**',
@@ -127,14 +129,6 @@ function getCopilotOptionalNativePayloadFiles(platform: string): string[] {
 		// merge does not need to special-case the framework binary tree.
 		'prebuilds/*/mediaremote-adapter/**',
 	];
-
-	// The macOS CLI loads this addon during startup, before any model request.
-	// Keep it alongside the Windows runtime; it is not an optional media feature.
-	if (platform !== 'win32' && platform !== 'darwin') {
-		files.push('prebuilds/*/cli-native.node');
-	}
-
-	return files;
 }
 
 /**
@@ -223,7 +217,7 @@ export function getCopilotRuntimePrebuildFiles(platform: string, arch: string, n
 		`!${path.posix.join(copilotPlatformPackageDir, 'copilot.exe')}`,
 		...copilotOutOfProcessRuntimeExecutables.map(executable => `!${path.posix.join(copilotPlatformPackageDir, 'prebuilds', '*', executable)}`),
 		...copilotOptionalNativePayloadDirs.map(dir => `!${path.posix.join(copilotPlatformPackageDir, dir, '**')}`),
-		...getCopilotOptionalNativePayloadFiles(platform).map(file => `!${path.posix.join(copilotPlatformPackageDir, file)}`),
+		...getCopilotOptionalNativePayloadFiles().map(file => `!${path.posix.join(copilotPlatformPackageDir, file)}`),
 	];
 }
 
