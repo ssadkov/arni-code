@@ -1707,6 +1707,59 @@ suite('ChatInputModelSelectionController', () => {
 		});
 	});
 
+	test('a general-pool stand-in is neither remembered nor sent while the session models load', () => {
+		// Restarting the app: the input starts on the general pool, then binds to an agent-host
+		// conversation whose models arrive seconds later.
+		const sessionType = 'agent-host-copilotcli';
+		const general = model('openrouter/free-stand-in');
+		const other = hostModel('agent-host-copilotcli:openrouter/other', 'openrouter/other');
+		const chosen = hostModel('agent-host-copilotcli:openrouter/chosen', 'openrouter/chosen');
+		const modelChanges = disposables.add(new Emitter<string>());
+		let boundKey: string | undefined;
+		let currentSessionType: string | undefined;
+		let targeted: ILanguageModelChatMetadataAndIdentifier[] = [];
+		const runtime: IChatInputModelSelectionRuntime = {
+			getCurrentSessionType: () => currentSessionType,
+			isEmpty: () => false,
+			getModels: type => type ? targeted : [general],
+			getAllModels: () => [general, ...targeted],
+			isAwaitingSessionModels: type => !hasModelsTargetingSession(targeted, type),
+			getConfiguredModelValue: () => undefined,
+			isModelSupportedHere: model => isModelSupportedForMode(model, ChatModeKind.Ask) && isModelSupportedForInlineChat(model, ChatAgentLocation.Chat),
+			getDeclaredDefaultModel: models => models.find(model => model.metadata.isDefaultForLocation[ChatAgentLocation.Chat]),
+			subscribeToModelChanges: listener => modelChanges.event(listener),
+			getBoundConversationKey: () => boundKey,
+			...createIntentStore(() => boundKey),
+			applyModel: () => { },
+		};
+		const controller = disposables.add(new ChatInputModelSelectionController(runtime));
+		controller.initialize(undefined);
+		const beforeBinding = controller.getRequestModelId();
+
+		boundKey = 'chat:one';
+		currentSessionType = sessionType;
+		controller.beginConversationSwitch();
+		controller.syncFromConversationState(general, undefined, sessionType, boundKey);
+		controller.initialize(chosen.identifier);
+		controller.ensureCurrentModelSupported();
+		const sentWhileLoading = controller.getRequestModelId();
+
+		targeted = [other, chosen];
+		modelChanges.fire('loaded');
+
+		assert.deepStrictEqual({
+			beforeBinding,
+			sentWhileLoading,
+			current: controller.currentModel.get()?.identifier,
+			sentAfterLoading: controller.getRequestModelId(),
+		}, {
+			beforeBinding: general.identifier,
+			sentWhileLoading: chosen.identifier,
+			current: chosen.identifier,
+			sentAfterLoading: chosen.identifier,
+		});
+	});
+
 	test('initialize restores a remembered model after a non-empty initial catalog', () => {
 		// The initial fallback remains provisional even when the catalog reports the remembered model unavailable.
 		const modelChanges = disposables.add(new Emitter<string>());

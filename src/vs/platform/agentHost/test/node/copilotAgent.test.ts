@@ -6337,6 +6337,30 @@ suite('CopilotAgent', () => {
 		}
 	});
 
+	test('BYOK models advertise their token limits so the context usage widget can size the window', async () => {
+		const byokBridgeRegistry = new ByokLmBridgeRegistry();
+		const agent = createTestAgent(disposables, { byokBridgeRegistry });
+		const modelSnapshots = disposables.add(new Emitter<IByokLmModelInfo[]>());
+		disposables.add(byokBridgeRegistry.register('renderer', {
+			chat: async () => ({ output: [] }),
+			onDidChangeModels: modelSnapshots.event,
+		}));
+		const limits = () => agent.models.get().map(model => [model.maxContextWindow, model.maxPromptTokens, model.maxOutputTokens]);
+
+		try {
+			modelSnapshots.fire([{ vendor: 'acme', id: 'model', name: 'Model', maxContextWindowTokens: 1000, maxPromptTokens: 900, maxOutputTokens: 100 }]);
+			await waitForState(agent.models, models => models.length === 1);
+			const initial = limits();
+			// Same window, different split: the new split must still be published.
+			modelSnapshots.fire([{ vendor: 'acme', id: 'model', name: 'Model', maxContextWindowTokens: 1000, maxPromptTokens: 800, maxOutputTokens: 200 }]);
+			await waitForState(agent.models, models => models[0]?.maxPromptTokens === 800);
+
+			assert.deepStrictEqual({ initial, updated: limits() }, { initial: [[1000, 900, 100]], updated: [[1000, 800, 200]] });
+		} finally {
+			await disposeAgent(agent);
+		}
+	});
+
 	test('BYOK models follow synchronized root configuration', async () => {
 		const byokBridgeRegistry = new ByokLmBridgeRegistry();
 		const { agent, configurationService } = createTestAgentContext(disposables, {
