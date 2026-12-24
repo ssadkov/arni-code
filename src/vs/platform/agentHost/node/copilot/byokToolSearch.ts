@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { IByokLmChatResult, IByokLmFunctionCallItem, IByokLmInputItem, IByokLmOutputItem, IByokLmTool } from '../../common/agentHostByokLm.js';
+import type { IByokLmFunctionCallItem, IByokLmInputItem, IByokLmOutputItem, IByokLmTool } from '../../common/agentHostByokLm.js';
 
 /**
  * Tool search for BYOK models.
@@ -196,24 +196,6 @@ export function isToolSearchCall(item: IByokLmOutputItem): item is IByokLmFuncti
 /** Converts a model output item into the input item that replays it. */
 export function outputItemToInput(item: IByokLmOutputItem): IByokLmInputItem {
 	return item.type === 'message' ? { type: 'message', role: 'assistant', content: item.content } : item;
-}
-
-/** Adds up token usage across the requests that served one runtime request. */
-export function addByokUsage(a: IByokLmChatResult['usage'], b: IByokLmChatResult['usage']): IByokLmChatResult['usage'] {
-	if (!a) {
-		return b;
-	}
-	if (!b) {
-		return a;
-	}
-	const sum = (x: number | undefined, y: number | undefined) => x === undefined && y === undefined ? undefined : (x ?? 0) + (y ?? 0);
-	return {
-		inputTokens: sum(a.inputTokens, b.inputTokens),
-		outputTokens: sum(a.outputTokens, b.outputTokens),
-		reasoningTokens: sum(a.reasoningTokens, b.reasoningTokens),
-		cachedTokens: sum(a.cachedTokens, b.cachedTokens),
-		cacheWriteTokens: sum(a.cacheWriteTokens, b.cacheWriteTokens),
-	};
 }
 
 /**

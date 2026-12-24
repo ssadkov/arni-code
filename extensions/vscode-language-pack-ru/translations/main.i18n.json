@@ -9376,7 +9376,7 @@
 			"insertTroubleshootSlashCommand": "Команда вставки устранения неполадок",
 			"insertTroubleshootSlashCommand.short": "Вставить /troubleshoot",
 			"interactiveSession.clearHistory.label": "Очистить журнал входных данных",
-			"interactiveSession.compactAgentHostConversation.label": "Компактная беседа",
+			"interactiveSession.compactAgentHostConversation.label": "Сжать беседу",
 			"interactiveSession.focusInput.label": "Фокус на вводе текста чата",
 			"interactiveSession.focusQuestionCarousel.label": "Чат: Переключение фокуса между вопросом и вводом",
 			"interactiveSession.focusQuestionCarouselTerminal.label": "Чат: фокусировка терминала из карусели вопросов",
@@ -13422,6 +13422,7 @@
 			"chatEditorName": "Чат"
 		},
 		"vs/workbench/contrib/chat/browser/widgetHosts/viewPane/chatContextUsageDetails": {
+			"compactHint": "Заменяет старые сообщения кратким пересказом и освобождает место. Работу можно продолжить в этом же чате, но мелкие детали могут потеряться.",
 			"contextWindow": "Контекстное окно",
 			"other": "Другое",
 			"outputReserved": "Зарезервировано для ответа",

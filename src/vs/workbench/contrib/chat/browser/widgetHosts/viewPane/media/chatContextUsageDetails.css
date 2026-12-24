@@ -186,6 +186,13 @@
 	gap: 3px;
 }
 
+/* Let the hint wrap at the popover's own width instead of stretching it */
+.chat-context-usage-details .compact-hint {
+	width: 0;
+	min-width: 100%;
+	margin-bottom: 6px;
+}
+
 /* Token details breakdown */
 .chat-context-usage-details .token-category {
 	margin-bottom: 6px;
