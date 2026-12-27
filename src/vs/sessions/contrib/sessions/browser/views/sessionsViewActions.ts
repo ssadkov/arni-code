@@ -39,6 +39,7 @@ import { AGENT_HOST_ENABLED_CONTEXT_KEY } from '../../../../../platform/agentHos
 import { ISessionsPartService } from '../../../../services/sessions/browser/sessionsPartService.js';
 import { ISessionsService } from '../../../../services/sessions/browser/sessionsService.js';
 import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../../../workbench/common/contributions.js';
+import { confirmArchiveSessions } from '../../../../../workbench/contrib/chat/browser/agentSessions/confirmArchiveSessions.js';
 import { registerExternalSessionsFilterMenu } from '../../../../../workbench/contrib/chat/browser/agentSessions/externalSessionsFilterMenu.js';
 import { ICustomViewService } from '../../../../services/customView/browser/customViewService.js';
 import { IAutomationService } from '../../../../../workbench/contrib/chat/common/automations/automationService.js';
@@ -909,7 +910,7 @@ KeybindingsRegistry.registerKeybindingRule({
 });
 
 abstract class BaseArchiveSessionAction extends Action2 {
-	constructor(wording: ChatSessionArchiveActionWording) {
+	constructor(private readonly wording: ChatSessionArchiveActionWording) {
 		const action = getChatSessionArchiveActionPresentation(wording).archive;
 		super({
 			id: ARCHIVE_SESSION_COMMAND_ID,
@@ -943,7 +944,15 @@ abstract class BaseArchiveSessionAction extends Action2 {
 			? (Array.isArray(context) ? context : [context])
 			: getFocusedSessionListTargets(accessor) ?? [];
 		const sessions = targets.filter(session => !session.isArchived.get());
+		if (sessions.length === 0) {
+			return;
+		}
+
 		const sessionsManagementService = accessor.get(ISessionsManagementService);
+		if (!await confirmArchiveSessions(sessions.map(session => session.title.get()), this.wording, accessor.get(IDialogService), accessor.get(IStorageService))) {
+			return;
+		}
+
 		for (const session of sessions) {
 			await sessionsManagementService.archiveSession(session);
 		}

@@ -28,10 +28,12 @@ import { IAutomationRunner } from '../../../../../workbench/contrib/chat/common/
 import { type AutomationDialogCreateInitialValues, IAutomationDialogService } from '../../../../../workbench/contrib/chat/common/automations/automationDialogService.js';
 import { DAYS_OF_WEEK } from '../../../../../workbench/contrib/chat/common/automations/schedule.js';
 import { AgentSessionApprovalModel } from '../../../../../workbench/contrib/chat/browser/agentSessions/agentSessionApprovalModel.js';
+import { confirmArchiveSessions } from '../../../../../workbench/contrib/chat/browser/agentSessions/confirmArchiveSessions.js';
 import { basename } from '../../../../../base/common/resources.js';
 import { CancellationToken } from '../../../../../base/common/cancellation.js';
 import { ILogService } from '../../../../../platform/log/common/log.js';
 import { IDialogService } from '../../../../../platform/dialogs/common/dialogs.js';
+import { IStorageService } from '../../../../../platform/storage/common/storage.js';
 import { IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
 import { ContextKeyExpr, IContextKey, IContextKeyService, RawContextKey } from '../../../../../platform/contextkey/common/contextkey.js';
 import { IContextMenuService } from '../../../../../platform/contextview/browser/contextView.js';
@@ -887,6 +889,8 @@ class AutomationHistorySection extends Disposable {
 		@ILogService private readonly logService: ILogService,
 		@IDialogService private readonly dialogService: IDialogService,
 		@IInstantiationService private readonly instantiationService: IInstantiationService,
+		@IConfigurationService private readonly configurationService: IConfigurationService,
+		@IStorageService private readonly storageService: IStorageService,
 	) {
 		super();
 		this.container = DOM.append(parent, $('.automations-history'));
@@ -1184,7 +1188,9 @@ class AutomationHistorySection extends Disposable {
 				await this.stopRunSession(session, this.getAutomationName(run), action);
 				return true;
 			case ARCHIVE_SESSION_COMMAND_ID:
-				await this.sessionsManagementService.archiveSession(session);
+				if (await confirmArchiveSessions([session.title.get()], getChatSessionArchiveActionWording(this.configurationService), this.dialogService, this.storageService)) {
+					await this.sessionsManagementService.archiveSession(session);
+				}
 				return true;
 			default:
 				return false;

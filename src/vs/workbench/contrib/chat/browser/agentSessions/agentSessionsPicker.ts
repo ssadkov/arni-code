@@ -17,7 +17,7 @@ import { ISessionOpenOptions, openSession } from './agentSessionsOpener.js';
 import { IAgentSession, isAgentHostAgentSessionItem, isLocalAgentSessionItem } from './agentSessionsModel.js';
 import { IAgentSessionsService } from './agentSessionsService.js';
 import { AgentSessionsSorter, groupAgentSessionsByDate, type IAgentSessionsFilter, sessionDateFromNow } from './agentSessionsViewer.js';
-import { AGENT_SESSION_DELETE_ACTION_ID, AGENT_SESSION_RENAME_ACTION_ID } from './agentSessions.js';
+import { AGENT_SESSION_ARCHIVE_ACTION_ID, AGENT_SESSION_DELETE_ACTION_ID, AGENT_SESSION_RENAME_ACTION_ID } from './agentSessions.js';
 import { AgentSessionsFilter } from './agentSessionsFilter.js';
 
 interface ISessionPickItem extends IQuickPickItem {
@@ -140,9 +140,11 @@ export class AgentSessionsPicker {
 			} else if (e.button === deleteButton) {
 				reopenResolved = true;
 				await this.commandService.executeCommand(AGENT_SESSION_DELETE_ACTION_ID, session);
+			} else if (!session.isArchived()) {
+				reopenResolved = true;
+				await this.commandService.executeCommand(AGENT_SESSION_ARCHIVE_ACTION_ID, session);
 			} else {
-				const newArchivedState = !session.isArchived();
-				session.setArchived(newArchivedState);
+				session.setArchived(false);
 			}
 
 			if (reopenResolved) {

@@ -237,3 +237,4 @@ export const agentSessionSelectedUnfocusedBadgeBorder = registerColor(
 
 export const AGENT_SESSION_RENAME_ACTION_ID = 'agentSession.rename';
 export const AGENT_SESSION_DELETE_ACTION_ID = 'agentSession.delete';
+export const AGENT_SESSION_ARCHIVE_ACTION_ID = 'agentSession.archive';

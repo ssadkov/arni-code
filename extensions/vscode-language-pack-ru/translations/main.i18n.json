@@ -26345,6 +26345,23 @@
 			"automationTemplate.releaseNotes.name": "Заметки о релизе",
 			"automationTemplate.releaseNotes.prompt": "Подготовьте черновик заметок о релизе по изменениям, влитым за неделю."
 		},
+		"vs/platform/chat/common/sessionArchiveActions": {
+			"chatSession.archive": "Архивировать",
+			"chatSession.archiveAll": "Архивировать все",
+			"chatSession.unarchive": "Разархивировать",
+			"chatSession.unarchiveAll": "Разархивировать все",
+			"chatSession.markAsDone": "Пометить как выполненное",
+			"chatSession.section.archived": "Архив"
+		},
+		"vs/workbench/contrib/chat/browser/agentSessions/confirmArchiveSessions": {
+			"markSessionDone.confirmSingle": "Пометить чат «{0}» как выполненный?",
+			"archiveSession.confirmSingle": "Архивировать чат «{0}»?",
+			"markSessionsDone.confirm": "Пометить выбранные чаты как выполненные ({0})?",
+			"archiveSessions.confirm": "Архивировать выбранные чаты ({0})?",
+			"markSessionsDone.detail": "Чаты можно будет восстановить позже из списка чатов.",
+			"archiveSessions.detail": "Чаты можно будет вернуть из архива позже в списке чатов.",
+			"doNotAskAgain": "Больше не спрашивать"
+		},
 		"vs/platform/windows/electron-main/automationsTrayMainService": {
 			"chat.automations.keepRunningInBackground": "Оставлять задачи после закрытия окна. В Windows Arni остаётся у часов и продолжает задачи по расписанию. Полный выход — через «Выйти» в меню этого значка.",
 			"automations.tray.open": "Открыть",
