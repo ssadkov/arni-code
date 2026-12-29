@@ -556,7 +556,7 @@ export class OpenRouterLMProvider extends AbstractOpenAICompatibleLMProvider {
 		}
 		const budgetError = parseArniBudgetError(error.message);
 		if (budgetError) {
-			void this.offerFreeModel();
+			void this.offerFreeModel(budgetError);
 			return new Error(ARNI_USER_ERROR_PREFIX + this.budgetErrorText(budgetError));
 		}
 		if (isNonRetryableBYOKError(error.message)) {
@@ -587,12 +587,21 @@ export class OpenRouterLMProvider extends AbstractOpenAICompatibleLMProvider {
 			: vscode.l10n.t('Лимит API на неделю: не хватает на этот запрос. {0} Пока можно выбрать бесплатную модель.', reset);
 	}
 
-	private async offerFreeModel(): Promise<void> {
+	/** The backend refuses a request that does not fit the rest of a limit, so the limit itself may be far from used up. */
+	private budgetNoticeText(error: IArniBudgetError): string {
+		switch (error.code) {
+			case 'five_hour_limit': return vscode.l10n.t('На этот запрос не хватает остатка лимита на 5 часов. Бесплатные модели продолжают работать.');
+			case 'weekly_limit': return vscode.l10n.t('На этот запрос не хватает остатка недельного лимита. Бесплатные модели продолжают работать.');
+			case 'insufficient_budget': return vscode.l10n.t('На этот запрос не хватает бюджета API. Бесплатные модели продолжают работать.');
+		}
+	}
+
+	private async offerFreeModel(error: IArniBudgetError): Promise<void> {
 		try {
 			const choose = vscode.l10n.t('Выбрать модель');
 			const plan = vscode.l10n.t('Тариф');
 			const usage = vscode.l10n.t('Расходы API');
-			const choice = await vscode.window.showWarningMessage(vscode.l10n.t('Лимит API исчерпан. Бесплатные модели продолжают работать.'), choose, plan, usage);
+			const choice = await vscode.window.showWarningMessage(this.budgetNoticeText(error), choose, plan, usage);
 			if (choice === choose) {
 				await vscode.commands.executeCommand('workbench.action.chat.openModelPicker');
 			} else if (choice === plan) {

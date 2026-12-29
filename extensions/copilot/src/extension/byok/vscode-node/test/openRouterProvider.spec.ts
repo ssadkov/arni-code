@@ -274,6 +274,18 @@ describe('Non-retryable backend errors', () => {
 			expect((mapped as Error).message).toBe('[arni-user-error] ' + failure.message);
 		} finally { provider.dispose(); }
 	});
+
+	it('names the limit that has no room for the request instead of calling it used up', () => {
+		const provider = createProvider();
+		try {
+			const notice = (provider as unknown as { budgetNoticeText(error: { code: string }): string });
+			expect(['five_hour_limit', 'weekly_limit', 'insufficient_budget'].map(code => notice.budgetNoticeText({ code }))).toEqual([
+				'На этот запрос не хватает остатка лимита на 5 часов. Бесплатные модели продолжают работать.',
+				'На этот запрос не хватает остатка недельного лимита. Бесплатные модели продолжают работать.',
+				'На этот запрос не хватает бюджета API. Бесплатные модели продолжают работать.',
+			]);
+		} finally { provider.dispose(); }
+	});
 });
 
 describe('Model catalog source', () => {
