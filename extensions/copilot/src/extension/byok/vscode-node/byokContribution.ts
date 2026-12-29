@@ -2,6 +2,7 @@
  *  Copyright (c) Microsoft Corporation. All rights reserved.
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
+import { dirname, join } from 'node:path';
 import { LanguageModelChatInformation, LanguageModelChatProvider, lm } from 'vscode';
 import { IAuthenticationService } from '../../../platform/authentication/common/authentication';
 import { IVSCodeExtensionContext } from '../../../platform/extContext/common/extensionContext';
@@ -22,11 +23,12 @@ import { OllamaLMProvider } from './ollamaProvider';
 import { OAIBYOKLMProvider } from './openAIProvider';
 import { OpenRouterLMProvider } from './openRouterProvider';
 import { XAIBYOKLMProvider } from './xAIProvider';
-import { ARNI_IMAGE_TOOL } from './arniImageTool';
 
 export class BYOKContrib extends Disposable implements IExtensionContribution {
 	public readonly id: string = 'byok-contribution';
 	private readonly _byokStorageService: IBYOKStorageService;
+	/** Must match `IMAGE_KIND_FILE` in the agent host, which keeps it beside `agent-host-config.json`. */
+	private readonly _imageKindFile: string;
 	private readonly _providers: Map<string, LanguageModelChatProvider<LanguageModelChatInformation>> = new Map();
 	private readonly _providerRegistrations = this._register(new DisposableStore());
 	private _providersRegistered = false;
@@ -42,6 +44,7 @@ export class BYOKContrib extends Disposable implements IExtensionContribution {
 	) {
 		super();
 		this._byokStorageService = new BYOKStorageService(extensionContext);
+		this._imageKindFile = join(dirname(extensionContext.globalStorageUri.fsPath), 'arni-image-kind.json');
 		this._applyPolicy();
 		this._register(this._authService.onDidAuthenticationChange(() => this._applyPolicy()));
 	}
@@ -82,7 +85,7 @@ export class BYOKContrib extends Disposable implements IExtensionContribution {
 				this._providerRegistrations.add(lm.registerLanguageModelChatProvider(providerId, provider));
 			}
 			const arni = this._providers.get(OpenRouterLMProvider.providerId) as OpenRouterLMProvider;
-			this._providerRegistrations.add(lm.registerTool(ARNI_IMAGE_TOOL, arni.createImageTool()));
+			this._providerRegistrations.add(arni.registerImageTool(this._imageKindFile));
 			this._providersRegistered = true;
 			this._logService.info(`BYOK: registered ${this._providers.size} provider(s): ${Array.from(this._providers.keys()).join(', ')}`);
 			if (!this._knownModelsRefreshed) {

@@ -39,6 +39,7 @@ import { ARNI_API_RESOURCE } from '../common/arniApi.js';
 import { AgentServerToolHost, IAgentHostServerToolService } from './shared/agentServerToolHost.js';
 import { createArniWebSearchAccessor } from './shared/arniWebSearch.js';
 import { createArniImageAccessor } from './shared/arniImageGeneration.js';
+import { createImageKindStore, IMAGE_KIND_FILE } from './shared/imageKindChoice.js';
 import { createArniTelegramDelivery } from './shared/arniTelegramDelivery.js';
 import { buildServerToolGroups } from './shared/serverToolGroups.js';
 import type { ISessionServerToolAccessor } from './shared/sessionServerTools.js';
@@ -165,7 +166,8 @@ export function createAgentServiceComposition(
 		};
 		const readArniToken = () => authenticationService.getAuthToken({ resource: ARNI_API_RESOURCE });
 		const webSearch = createArniWebSearchAccessor(accessor.get(IRequestService), readArniToken);
-		const images = createArniImageAccessor(accessor.get(IRequestService), readArniToken);
+		const images = createArniImageAccessor(accessor.get(IRequestService), readArniToken, createImageKindStore(
+			options.rootConfigResource ? joinPath(dirname(options.rootConfigResource), IMAGE_KIND_FILE).fsPath : undefined));
 		const telegram = createArniTelegramDelivery(accessor.get(IRequestService), readArniToken);
 		const serverToolHost = new AgentServerToolHost(
 			stateManager,

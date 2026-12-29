@@ -57,4 +57,5 @@ export const enum WebSearchServerToolName {
 /** Paid image generation through the shared Arni API, saved as a PNG in the session's working directory. */
 export const enum ImageServerToolName {
 	GenerateImage = 'generate_image',
+	ChooseImageKind = 'choose_image_kind',
 }

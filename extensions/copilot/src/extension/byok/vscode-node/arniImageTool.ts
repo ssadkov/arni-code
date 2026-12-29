@@ -7,10 +7,10 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { IFetcherService, Response } from '../../../platform/networking/common/fetcherService';
+import type { ArniImageAuth, ArniImageKind, ArniImageKinds } from './arniImageKind';
 
 export const ARNI_IMAGE_TOOL = 'arni_generate_image';
 export interface ArniImageInput { prompt: string; savePath: string; aspectRatio?: string }
-export interface ArniImageAuth { apiBase: string; token: string }
 
 /** Prevent generated assets from replacing existing files or escaping a local workspace. */
 export async function imageTarget(workspacePath: string, savePath: string) {
@@ -32,8 +32,8 @@ export async function imageTarget(workspacePath: string, savePath: string) {
 	return target;
 }
 
-export function imageRequestKey(workspacePath: string, input: ArniImageInput) {
-	return createHash('sha256').update(JSON.stringify([workspacePath, input.savePath, input.prompt.trim(), input.aspectRatio || '16:9'])).digest('hex');
+export function imageRequestKey(workspacePath: string, input: ArniImageInput, kind: Pick<ArniImageKind, 'model' | 'quality'>) {
+	return createHash('sha256').update(JSON.stringify([workspacePath, input.savePath, input.prompt.trim(), input.aspectRatio || '16:9', kind.model, kind.quality ?? null])).digest('hex');
 }
 
 async function readImage(response: Response) {
@@ -49,11 +49,11 @@ async function readImage(response: Response) {
 }
 
 export class ArniImageTool implements vscode.LanguageModelTool<ArniImageInput> {
-	constructor(private readonly fetcher: IFetcherService, private readonly authorize: () => Promise<ArniImageAuth>) { }
+	constructor(private readonly fetcher: IFetcherService, private readonly authorize: () => Promise<ArniImageAuth>, private readonly kinds: ArniImageKinds) { }
 
 	async prepareInvocation(options: vscode.LanguageModelToolInvocationPrepareOptions<ArniImageInput>) {
 		return { invocationMessage: vscode.l10n.t('Generating image: {0}', options.input.savePath),
-			confirmationMessages: { title: vscode.l10n.t('Generate an image'), message: new vscode.MarkdownString(vscode.l10n.t('Generate one PNG with Amazon Bedrock Stable Image Core ($0.04 from your API budget) and save it as {0}.', options.input.savePath)) } };
+			confirmationMessages: { title: vscode.l10n.t('Generate an image'), message: new vscode.MarkdownString(vscode.l10n.t('Создать картинку и сохранить её как {0}. Вид и цену вы выбираете при первой картинке, дальше используется сохранённый выбор.', options.input.savePath)) } };
 	}
 
 	async invoke(options: vscode.LanguageModelToolInvocationOptions<ArniImageInput>, token: vscode.CancellationToken) {
@@ -64,11 +64,13 @@ export class ArniImageTool implements vscode.LanguageModelTool<ArniImageInput> {
 		const root = folders[0].uri.fsPath;
 		const target = await imageTarget(root, input.savePath);
 		const auth = await this.authorize();
+		const kind = await this.kinds.resolve(auth);
+		if (!kind) { throw new Error(vscode.l10n.t('The user did not choose a kind of picture. Nothing was generated or charged. Do not retry until the user asks.')); }
 		if (token.isCancellationRequested) { throw new vscode.CancellationError(); }
-		const headers = { Authorization: `Bearer ${auth.token}`, 'Content-Type': 'application/json', 'Idempotency-Key': imageRequestKey(root, input), 'X-Arni-Client': 'arni-code' };
+		const headers = { Authorization: `Bearer ${auth.token}`, 'Content-Type': 'application/json', 'Idempotency-Key': imageRequestKey(root, input, kind), 'X-Arni-Client': 'arni-code' };
 		// Retry recovery uses the same key and same origin; never fall back to another backend after dispatch.
 		const response = await this.fetcher.fetch(`${auth.apiBase}/images/generations`, { method: 'POST', headers,
-			body: JSON.stringify({ prompt: input.prompt, aspect_ratio: input.aspectRatio || '16:9', n: 1 }), retryFallbacks: false, timeout: 240_000, callSite: 'arni-image-generation' });
+			body: JSON.stringify({ prompt: input.prompt, model: kind.model, quality: kind.quality, aspect_ratio: input.aspectRatio || '16:9', n: 1 }), retryFallbacks: false, timeout: 240_000, callSite: 'arni-image-generation' });
 		const result = await response.json() as { id?: string; error?: { message?: string } };
 		if (!response.ok || !result.id || !/^[a-zA-Z0-9-]+$/.test(result.id)) { throw new Error(result.error?.message || vscode.l10n.t('Image generation failed. Check API usage before retrying.')); }
 		const artifact = await this.fetcher.fetch(`${auth.apiBase}/images/${result.id}`, { method: 'GET', headers: { Authorization: headers.Authorization }, callSite: 'arni-image-download' });
@@ -81,7 +83,7 @@ export class ArniImageTool implements vscode.LanguageModelTool<ArniImageInput> {
 		try { await vscode.commands.executeCommand('vscode.open', vscode.Uri.file(target)); } catch { /* Artifact remains usable without a preview editor. */ }
 		const preview = await modelPreview(bytes);
 		return new vscode.LanguageModelToolResult([
-			new vscode.LanguageModelTextPart(vscode.l10n.t('Generated PNG saved at {0}. Model: Stable Image Core; price: $0.04. Use this project asset in the page.', target)),
+			new vscode.LanguageModelTextPart(vscode.l10n.t('Generated PNG saved at {0}. Kind: {1}; price: {2}. Use this project asset in the page.', target, kind.title, kind.price)),
 			...(preview ? [vscode.LanguageModelDataPart.image(preview, 'image/jpeg')] : []),
 		]);
 	}

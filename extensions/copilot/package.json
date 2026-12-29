@@ -163,13 +163,13 @@
         "displayName": "%arni.tools.generateImage.name%",
         "icon": "$(file-media)",
         "userDescription": "%arni.tools.generateImage.description%",
-        "modelDescription": "Generate one PNG image asset (hero illustration, background, photo or mockup) for the current project using Amazon Bedrock Stable Image Core. Requires ArniCode sign-in and API budget. Write a detailed visual prompt in English, preserving the user's intent, and choose an unused relative savePath ending in .png. Repeating exactly the same prompt, aspectRatio and savePath recovers the original request without paying twice; never automatically retry a failed generation with changed inputs. The tool saves and previews the image and returns its path plus image. For landing pages, use generated assets in the HTML/CSS, then open the page in the browser, take a screenshot with screenshot_page and inspect it; generation is not a substitute for checking the rendered page.",
+        "modelDescription": "Generate one PNG image asset (hero illustration, background, photo or mockup) for the current project. Requires ArniCode sign-in. The user picks the kind and price of pictures in a dialog the first time and the choice is reused; never choose or promise a kind yourself, and to change it point the user to the command 'Arni: Вид картинок'. Write a detailed visual prompt in English, preserving the user's intent and keeping any text that must appear in the picture in its own language, and choose an unused relative savePath ending in .png. Repeating exactly the same prompt, aspectRatio and savePath recovers the original request without paying twice; never automatically retry a failed generation with changed inputs. The tool saves and previews the image and returns its path plus image. For landing pages, use generated assets in the HTML/CSS, then open the page in the browser, take a screenshot with screenshot_page and inspect it; generation is not a substitute for checking the rendered page.",
         "inputSchema": {
           "type": "object",
           "properties": {
             "prompt": { "type": "string", "maxLength": 10000, "description": "Detailed English description of the desired visual asset, preserving the user request." },
             "savePath": { "type": "string", "description": "Unused PNG path relative to the single open project folder, e.g. public/generated/hero.png." },
-            "aspectRatio": { "type": "string", "enum": ["16:9", "1:1", "21:9", "2:3", "3:2", "4:5", "5:4", "9:16", "9:21"] }
+            "aspectRatio": { "type": "string", "enum": ["16:9", "1:1", "21:9", "2:3", "3:2", "4:5", "5:4", "9:16", "9:21"], "description": "Aspect ratio. Take it from the request: 16:9 for a banner or slide, 9:16 for a story or phone screen, 4:5 for a feed post, 1:1 for an avatar or icon. Proportions written only in the prompt do not change the picture. Defaults to 16:9." }
           },
           "required": ["prompt", "savePath"],
           "additionalProperties": false
@@ -2457,6 +2457,11 @@
       {
         "command": "arni.showApiUsage",
         "title": "%arni.showApiUsage%",
+        "category": "Arni"
+      },
+      {
+        "command": "arni.chooseImageKind",
+        "title": "%arni.chooseImageKind%",
         "category": "Arni"
       },
       {

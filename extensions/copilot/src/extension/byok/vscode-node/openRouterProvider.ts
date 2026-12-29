@@ -23,7 +23,8 @@ import * as vscode from 'vscode';
 import { CancellationToken, LanguageModelChatMessage, LanguageModelChatMessage2, LanguageModelResponsePart2, PrepareLanguageModelChatModelOptions, Progress, ProvideLanguageModelChatResponseOptions } from 'vscode';
 import { byokKnownModelsToAPIInfoWithEffort } from './byokModelInfo';
 import { DisposableStore } from '../../../util/vs/base/common/lifecycle';
-import { ArniImageTool } from './arniImageTool';
+import { ARNI_CHOOSE_IMAGE_KIND_COMMAND, ArniImageKinds } from './arniImageKind';
+import { ARNI_IMAGE_TOOL, ArniImageTool } from './arniImageTool';
 import { IArniBudgetError, isNonRetryableBYOKError, parseArniBudgetError } from '../common/byokErrorPolicy';
 import { ARNI_EXCHANGE_WEB_SEARCH_SESSION_COMMAND, exchangeArniWebSearchSession } from './arniWebSearchSession';
 
@@ -318,12 +319,24 @@ export class OpenRouterLMProvider extends AbstractOpenAICompatibleLMProvider {
 		this._disposables.dispose();
 	}
 
-	public createImageTool(): ArniImageTool {
-		return new ArniImageTool(this._fetcherService, async () => {
+	/** `kindFile` keeps the picked kind of pictures; the agent window reads the same file. */
+	public registerImageTool(kindFile: string): vscode.Disposable {
+		const authorize = async () => {
 			const token = await this.resolveArniApiKey(false);
 			if (!token) { throw new Error(vscode.l10n.t('Sign in to ArniCode to generate images.')); }
 			return { token, apiBase: this._reachableApiBase ?? this.getBackendApiCandidates()[0] };
-		});
+		};
+		const kinds = new ArniImageKinds(this._fetcherService, kindFile);
+		return vscode.Disposable.from(
+			vscode.lm.registerTool(ARNI_IMAGE_TOOL, new ArniImageTool(this._fetcherService, authorize, kinds)),
+			vscode.commands.registerCommand(ARNI_CHOOSE_IMAGE_KIND_COMMAND, async () => {
+				try {
+					await kinds.change(await authorize());
+				} catch (error) {
+					void vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error));
+				}
+			}),
+		);
 	}
 
 	override async provideLanguageModelChatInformation(options: PrepareLanguageModelChatModelOptions, token: CancellationToken): Promise<OpenAICompatibleLanguageModelChatInformation<LanguageModelChatConfiguration>[]> {

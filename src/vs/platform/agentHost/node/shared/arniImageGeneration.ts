@@ -7,10 +7,12 @@ import { streamToBuffer } from '../../../../base/common/buffer.js';
 import { CancellationToken } from '../../../../base/common/cancellation.js';
 import { ARNI_API_ORIGINS } from '../../common/arniApi.js';
 import { IRequestService } from '../../../request/common/request.js';
-import { imageModels, type IGeneratedImage, type IImageRequest, type IImageServerToolAccessor } from './imageServerTools.js';
+import { parseImageKinds, type IImageKind, type IImageKindStore } from './imageKindChoice.js';
+import type { IGeneratedImage, IImageRequest, IImageServerToolAccessor } from './imageServerTools.js';
 
 const GENERATE_TIMEOUT_MS = 240_000;
 const DOWNLOAD_TIMEOUT_MS = 60_000;
+const KINDS_TIMEOUT_MS = 20_000;
 const MAX_IMAGE_BYTES = 3_000_000;
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
@@ -22,40 +24,81 @@ class ImageApiError extends Error {
 }
 
 /**
- * Calls the shared Arni API, which holds the Bedrock image key and charges the
+ * Calls the shared Arni API, which holds the image keys and charges the
  * user's budget. The user token is the Arni session JWT.
  */
-export function createArniImageAccessor(requestService: IRequestService, readUserToken: () => string | undefined): IImageServerToolAccessor {
+export function createArniImageAccessor(requestService: IRequestService, readUserToken: () => string | undefined, kindStore: IImageKindStore): IImageServerToolAccessor {
+	// Both calls are safe to repeat on the other origin: the list is read-only, and the idempotency key
+	// makes a repeated generation return the same paid image.
+	async function atReachableOrigin<T>(run: (origin: string, token: string) => Promise<T>): Promise<T> {
+		const token = readUserToken()?.trim();
+		if (!token) {
+			throw new Error('Image generation requires an Arni sign-in.');
+		}
+		let lastError: Error | undefined;
+		for (const origin of ARNI_API_ORIGINS) {
+			try {
+				return await run(origin, token);
+			} catch (error) {
+				if (!(error instanceof ImageApiError) || !error.retryable) {
+					throw error;
+				}
+				lastError = error;
+			}
+		}
+		throw lastError ?? new Error('Image generation failed.');
+	}
 	return {
+		kindStore,
 		isEnabled(): boolean {
 			return true;
 		},
-		async generate(request: IImageRequest, requestKey: string, chatId?: string): Promise<IGeneratedImage> {
-			const token = readUserToken()?.trim();
-			if (!token) {
-				throw new Error('Image generation requires an Arni sign-in.');
-			}
-			let lastError: Error | undefined;
-			// The idempotency key makes a retry on the other origin return the same paid image.
-			for (const origin of ARNI_API_ORIGINS) {
-				try {
-					return await generateAtOrigin(requestService, origin, token, request, requestKey, chatId);
-				} catch (error) {
-					if (!(error instanceof ImageApiError) || !error.retryable) {
-						throw error;
-					}
-					lastError = error;
-				}
-			}
-			throw lastError ?? new Error('Image generation failed.');
+		listKinds(): Promise<readonly IImageKind[]> {
+			return atReachableOrigin((origin, token) => listKindsAtOrigin(requestService, origin, token));
+		},
+		generate(request: IImageRequest, kind: IImageKind, requestKey: string, chatId?: string): Promise<IGeneratedImage> {
+			return atReachableOrigin((origin, token) => generateAtOrigin(requestService, origin, token, request, kind, requestKey, chatId));
 		},
 	};
+}
+
+async function listKindsAtOrigin(requestService: IRequestService, origin: string, token: string): Promise<readonly IImageKind[]> {
+	let body: string;
+	let status: number | undefined;
+	try {
+		const response = await requestService.request({
+			type: 'GET',
+			url: `${origin}/api/images/generations`,
+			timeout: KINDS_TIMEOUT_MS,
+			followRedirects: 0,
+			callSite: 'agentHost.listImageKinds',
+			headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${token}`, 'X-Arni-Client': 'arni-code' },
+		}, CancellationToken.None);
+		status = response.res.statusCode;
+		body = (await streamToBuffer(response.stream)).toString();
+	} catch {
+		// Transport errors can contain request headers. Never forward them to a model or log.
+		throw new ImageApiError('Image generation is unavailable. Check the internet connection and try again.', true);
+	}
+	if (status === 401) {
+		throw new ImageApiError('Image generation is not authorized. Sign in to Arni again.');
+	}
+	let kinds: readonly IImageKind[] | undefined;
+	try {
+		kinds = parseImageKinds(JSON.parse(body));
+	} catch {
+		// Handled below together with a missing list.
+	}
+	if (status !== 200 || !kinds) {
+		throw new ImageApiError('The list of picture kinds is unavailable. Nothing was generated or charged. Try again later.', status === 503);
+	}
+	return kinds;
 }
 
 /** Same rule the API applies to `X-Arni-Chat-Id`; anything else is left out rather than rejected. */
 const CHAT_ID_PATTERN = /^[a-zA-Z0-9:._/-]{1,200}$/;
 
-async function generateAtOrigin(requestService: IRequestService, origin: string, token: string, request: IImageRequest, requestKey: string, chatId: string | undefined): Promise<IGeneratedImage> {
+async function generateAtOrigin(requestService: IRequestService, origin: string, token: string, request: IImageRequest, kind: IImageKind, requestKey: string, chatId: string | undefined): Promise<IGeneratedImage> {
 	let body: string;
 	let status: number | undefined;
 	try {
@@ -73,7 +116,7 @@ async function generateAtOrigin(requestService: IRequestService, origin: string,
 				'X-Arni-Client': 'arni-code',
 				...(chatId && CHAT_ID_PATTERN.test(chatId) ? { 'X-Arni-Chat-Id': chatId } : {}),
 			},
-			data: JSON.stringify({ prompt: request.prompt, model: imageModels[request.kind].id, aspect_ratio: request.aspectRatio, n: 1 }),
+			data: JSON.stringify({ prompt: request.prompt, model: kind.model, ...(kind.quality ? { quality: kind.quality } : {}), aspect_ratio: request.aspectRatio, n: 1 }),
 		}, CancellationToken.None);
 		status = created.res.statusCode;
 		body = (await streamToBuffer(created.stream)).toString();
