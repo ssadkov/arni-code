@@ -50,8 +50,9 @@ import { IDevContainerAgentHostService } from '../../../../../common/devContaine
 import { IAgentCustomizationScope, IAgentHostActiveClientService } from '../../../../../../workbench/contrib/chat/browser/agentSessions/agentHost/agentHostActiveClientService.js';
 import { LocalAgentHostSessionsProvider } from '../../browser/localAgentHostSessionsProvider.js';
 import { AgentHostSessionAdapter, type IAgentHostAdapterOptions } from '../../browser/baseAgentHostSessionsProvider.js';
+import { IAutomationAccountScopeService } from '../../../../automations/common/automationAccountScopeService.js';
 import { IAutomationStorageService } from '../../../../automations/common/automationStorageService.js';
-import { TestAutomationStorageService } from '../../../../automations/test/browser/automationTestUtils.js';
+import { TestAutomationAccountScopeService, TestAutomationStorageService } from '../../../../automations/test/browser/automationTestUtils.js';
 import { ILabelService } from '../../../../../../platform/label/common/label.js';
 import { ILogService, NullLogService } from '../../../../../../platform/log/common/log.js';
 import { IGitHubService } from '../../../../github/browser/githubService.js';
@@ -525,6 +526,7 @@ function createProvider(disposables: DisposableStore, agentHostService: MockAgen
 	const storageService = options?.storageService ?? disposables.add(new InMemoryStorageService());
 	instantiationService.stub(IStorageService, storageService);
 	instantiationService.stub(ITelemetryService, NullTelemetryService);
+	instantiationService.stub(IAutomationAccountScopeService, new TestAutomationAccountScopeService());
 	instantiationService.stub(IAutomationStorageService, new TestAutomationStorageService(storageService));
 	instantiationService.stub(IProgressService, {});
 	instantiationService.stub(IGitHubService, options?.gitHubService ?? new class extends mock<IGitHubService>() {
@@ -821,7 +823,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		assert.deepStrictEqual(
 			provider.sessionTypes.map(t => ({ id: t.id, icon: t.icon.id })),
 			[
-				{ id: 'copilotcli', icon: 'copilot' },
+				{ id: 'copilotcli', icon: 'agent' },
 				{ id: 'claude', icon: 'claude' },
 				{ id: 'openai', icon: 'openai' },
 				{ id: 'unknown-agent', icon: 'vm' },
@@ -941,7 +943,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			provider.getSessions().map(s => ({ sessionType: s.sessionType, icon: s.icon.id })).sort((a, b) => a.sessionType.localeCompare(b.sessionType)),
 			[
 				{ sessionType: 'claude', icon: 'claude' },
-				{ sessionType: 'copilotcli', icon: 'copilot' },
+				{ sessionType: 'copilotcli', icon: 'agent' },
 				{ sessionType: 'unknown-agent', icon: 'vm' },
 			],
 		);
