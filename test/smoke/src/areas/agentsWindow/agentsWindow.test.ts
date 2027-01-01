@@ -574,6 +574,7 @@ function setupAgentHostSuite(logger: Logger, config: {
 				'chat.agentHost.copilotSdk.logLevel': 'trace',
 				// These suites exercise Agent Host and sandbox behavior, not Auto routing.
 				'chat.defaultModel': AGENT_HOST_MODEL,
+				'chat.defaultConfiguration': { mode: 'interactive', approvals: 'manual' },
 				...config.settings,
 			}, null, 2);
 			for (const settingsPath of [

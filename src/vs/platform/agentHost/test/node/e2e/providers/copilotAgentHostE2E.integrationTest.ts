@@ -927,7 +927,7 @@ suite('Agent Host E2E — Copilot (Copilot-specific)', function () {
 			pastTenseMessage: complete.action.result.pastTenseMessage,
 			contentTypes: complete.action.result.content?.map(content => content.type),
 		}, {
-			displayName: 'Read Terminal',
+			displayName: 'Чтение терминала',
 			toolKinds: [undefined, undefined, undefined],
 			invocationMessage: 'Reading Terminal',
 			toolInput: { shellId: 'read-shell-e2e', delay: 5 },

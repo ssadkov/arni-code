@@ -1103,8 +1103,10 @@ async function handleResponsesApi(body: string, res: import('http').ServerRespon
 	let isScenarioRequest = false;
 	let requestToolNames: string[] = [];
 	let input: any[] = [];
+	let stream = true;
 	try {
 		const parsed = JSON.parse(body);
+		stream = parsed.stream === true;
 		// Responses API uses `input` array and `tools` array
 		input = parsed.input || [];
 		const tools = parsed.tools || [];
@@ -1133,13 +1135,6 @@ async function handleResponsesApi(body: string, res: import('http').ServerRespon
 
 	const scenario = SCENARIOS[scenarioId] || SCENARIOS[DEFAULT_SCENARIO];
 
-	res.writeHead(200, {
-		'Content-Type': 'text/event-stream',
-		'Cache-Control': 'no-cache',
-		'Connection': 'keep-alive',
-		'X-Request-Id': 'perf-benchmark-' + Date.now(),
-	});
-
 	// Multi-turn scenarios — mirror the chat-completions / Anthropic handlers.
 	// Only triggers when the request actually has tools so ancillary requests
 	// (title generation etc.) fall through to a plain content turn.
@@ -1150,6 +1145,7 @@ async function handleResponsesApi(body: string, res: import('http').ServerRespon
 		_log(`[mock-llm]   ${ts} → responses-api multi-turn ${scenarioId}, model turn ${turnIndex + 1}/${modelTurnCount} (${turn.kind})`);
 
 		if (turn.kind === 'tool-calls') {
+			writeResponsesStreamHeaders(res);
 			await streamResponsesApiToolCalls(res, turn.toolCalls, requestToolNames, scenarioId, isScenarioRequest, input);
 			return;
 		}
@@ -1157,18 +1153,18 @@ async function handleResponsesApi(body: string, res: import('http').ServerRespon
 		if (turn.kind === 'echo-last-message') {
 			const lastItem = input[input.length - 1];
 			const payload = '```json\n' + JSON.stringify(lastItem ?? null, null, 2) + '\n```';
-			await streamResponsesContent(res, [{ content: payload, delayMs: 0 }], isScenarioRequest);
+			await sendResponsesContent(res, stream, [{ content: payload, delayMs: 0 }], isScenarioRequest);
 			return;
 		}
 
 		if (turn.kind === 'echo-last-tool-result') {
 			const payload = '```json\n' + JSON.stringify(findLastToolResult(input) ?? null, null, 2) + '\n```';
-			await streamResponsesContent(res, [{ content: payload, delayMs: 0 }], isScenarioRequest);
+			await sendResponsesContent(res, stream, [{ content: payload, delayMs: 0 }], isScenarioRequest);
 			return;
 		}
 
 		// content / thinking — stream the chunks as text
-		await streamResponsesContent(res, turn.chunks, isScenarioRequest);
+		await sendResponsesContent(res, stream, turn.chunks, isScenarioRequest);
 		return;
 	}
 
@@ -1177,7 +1173,7 @@ async function handleResponsesApi(body: string, res: import('http').ServerRespon
 		? getFirstContentTurn(scenario)
 		: scenario as StreamChunk[];
 
-	await streamResponsesContent(res, chunks, isScenarioRequest);
+	await sendResponsesContent(res, stream, chunks, isScenarioRequest);
 }
 
 /**
@@ -1353,14 +1349,58 @@ async function streamResponsesApiToolCalls(
 	}
 }
 
-/**
- * Stream content as Responses API SSE events.
- */
-async function streamResponsesContent(res: import('http').ServerResponse, chunks: StreamChunk[], isScenarioRequest: boolean): Promise<void> {
+function writeResponsesStreamHeaders(res: import('http').ServerResponse): void {
+	res.writeHead(200, {
+		'Content-Type': 'text/event-stream',
+		'Cache-Control': 'no-cache',
+		'Connection': 'keep-alive',
+		'X-Request-Id': 'perf-benchmark-' + Date.now(),
+	});
+}
+
+function completedTextResponse(responseId: string, outputItemId: string, model: string, fullText: string) {
+	return {
+		id: responseId,
+		object: 'response',
+		created_at: Math.floor(Date.now() / 1000),
+		model,
+		status: 'completed',
+		output: [
+			{
+				id: outputItemId,
+				type: 'message',
+				role: 'assistant',
+				status: 'completed',
+				content: [{ type: 'output_text', text: fullText }],
+			},
+		],
+		usage: {
+			input_tokens: 100,
+			output_tokens: Math.max(1, Math.ceil(fullText.length / 4)),
+			total_tokens: 100 + Math.max(1, Math.ceil(fullText.length / 4)),
+			input_tokens_details: { cached_tokens: 0 },
+			output_tokens_details: { reasoning_tokens: 0 },
+		},
+	};
+}
+
+async function sendResponsesContent(res: import('http').ServerResponse, stream: boolean, chunks: StreamChunk[], isScenarioRequest: boolean): Promise<void> {
 	const responseId = `resp_mock_${Date.now()}`;
 	const outputItemId = `msg_mock_${Date.now()}`;
 	const model = 'gpt-5.3-codex';
 
+	// The SDK can resume a session with a non-streaming Responses request.
+	if (!stream) {
+		const fullText = chunks.map(chunk => chunk.content).join('');
+		res.writeHead(200, { 'Content-Type': 'application/json' });
+		res.end(JSON.stringify(completedTextResponse(responseId, outputItemId, model, fullText)));
+		if (isScenarioRequest) {
+			serverEvents.emit('scenarioCompletion');
+		}
+		return;
+	}
+
+	writeResponsesStreamHeaders(res);
 	// 1. response.created
 	res.write(`data: ${JSON.stringify({
 		type: 'response.created',
@@ -1441,29 +1481,7 @@ async function streamResponsesContent(res: import('http').ServerResponse, chunks
 	// 8. response.completed — the terminal event the SDK waits for
 	res.write(`data: ${JSON.stringify({
 		type: 'response.completed',
-		response: {
-			id: responseId,
-			object: 'response',
-			created_at: Math.floor(Date.now() / 1000),
-			model,
-			status: 'completed',
-			output: [
-				{
-					id: outputItemId,
-					type: 'message',
-					role: 'assistant',
-					status: 'completed',
-					content: [{ type: 'output_text', text: fullText }],
-				},
-			],
-			usage: {
-				input_tokens: 100,
-				output_tokens: Math.max(1, Math.ceil(fullText.length / 4)),
-				total_tokens: 100 + Math.max(1, Math.ceil(fullText.length / 4)),
-				input_tokens_details: { cached_tokens: 0 },
-				output_tokens_details: { reasoning_tokens: 0 },
-			},
-		},
+		response: completedTextResponse(responseId, outputItemId, model, fullText),
 	})}\n\n`);
 
 	res.end();
