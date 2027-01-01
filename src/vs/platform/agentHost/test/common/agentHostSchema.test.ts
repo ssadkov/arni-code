@@ -320,11 +320,11 @@ suite('agentHostSchema', () => {
 				enumDescriptions: property.enumDescriptions,
 			}, {
 				enum: ['default', 'assisted', 'autoApprove'],
-				enumLabels: ['Manual permissions', 'Assisted permissions', 'Allow all'],
+				enumLabels: ['Подтверждать вручную', 'С оценкой риска', 'Разрешить всё'],
 				enumDescriptions: [
-					'Asks when approval settings don\'t apply',
-					'Evaluates risk before running tools',
-					'Runs tool calls without asking',
+					'Спрашивает, если нет подходящего правила',
+					'Оценивает риск перед запуском инструментов',
+					'Запускает инструменты без вопросов',
 				],
 			});
 		});

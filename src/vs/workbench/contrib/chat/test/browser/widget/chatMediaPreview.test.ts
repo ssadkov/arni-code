@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import assert from 'assert';
+import { isWeb } from '../../../../../../base/common/platform.js';
 import { URI } from '../../../../../../base/common/uri.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../../base/test/common/utils.js';
 import { TestConfigurationService } from '../../../../../../platform/configuration/test/common/testConfigurationService.js';
@@ -44,7 +45,7 @@ suite('ChatMediaPreview', () => {
 			assert.ok(resource, path);
 			assert.strictEqual(isChatMediaResource(resource), true);
 			assert.strictEqual(previewKind(resource, true), 'media');
-			assert.strictEqual(getEditorOverrideForChatResource(resource, new TestConfigurationService()), BrowserViewEditorId);
+			assert.strictEqual(getEditorOverrideForChatResource(resource, new TestConfigurationService()), isWeb ? undefined : BrowserViewEditorId);
 		}
 	});
 
@@ -62,6 +63,6 @@ suite('ChatMediaPreview', () => {
 		assert.strictEqual(getEditorOverrideForChatResource(URI.file('/tmp/video.mp4'), configuration), 'custom.player');
 		assert.strictEqual(getEditorOverrideForChatResource(URI.file('/tmp/script.py'), configuration), undefined);
 		assert.strictEqual(getEditorOverrideForChatResource(URI.parse('https://example.com/video.mp4'), configuration), 'custom.player');
-		assert.strictEqual(getEditorOverrideForChatResource(URI.file('/tmp/audio.wav'), new TestConfigurationService()), BrowserViewEditorId);
+		assert.strictEqual(getEditorOverrideForChatResource(URI.file('/tmp/audio.wav'), new TestConfigurationService()), isWeb ? undefined : BrowserViewEditorId);
 	});
 });

@@ -226,8 +226,8 @@ suite('SessionChangesEditorInput', () => {
 			labelExtraClasses: input.getLabelExtraClasses(),
 			labelChanges,
 		}, {
-			oneChangeAriaLabel: 'Changes, 1 file',
-			tenChangesAriaLabel: 'Changes, 10 files',
+			oneChangeAriaLabel: 'Изменения, 1 file',
+			tenChangesAriaLabel: 'Изменения, 10 files',
 			labelExtraClasses: ['session-changes-editor-label'],
 			labelChanges: 2,
 		});

@@ -125,8 +125,8 @@ suite('AgentHostLanguageModelProvider', () => {
 			[
 				{
 					id: 'claude-sonnet-4.6',
-					labels: ['Minimal', 'Extra High'],
-					descriptions: ['Minimal reasoning for fastest responses', 'Highest reasoning depth but slowest'],
+					labels: ['Минимальный', 'Очень высокий'],
+					descriptions: ['Минимум рассуждений для самого быстрого ответа', 'Самые глубокие рассуждения, самое долгое ожидание'],
 					// No default is invented: schema defaults are sent, and the host expects the
 					// value omitted so the backend can choose.
 					default: undefined,

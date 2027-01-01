@@ -7662,12 +7662,12 @@ Use the attached image as context.
 				{
 					turnId: 'turn-stream',
 					toolCallId: 'tc-stream',
-					content: [{ type: ToolResultContentType.Terminal, resource: terminalUri, title: 'Run Shell Command', isPty: false }],
+					content: [{ type: ToolResultContentType.Terminal, resource: terminalUri, title: 'Команда в терминале', isPty: false }],
 				},
 			]);
 			assert.deepStrictEqual(terminalManager.outputTerminalsCreated, [{
 				uri: terminalUri,
-				title: 'Run Shell Command',
+				title: 'Команда в терминале',
 				claim: { kind: TerminalClaimKind.Session, session: AgentSession.uri('copilot', 'test-session-1').toString(), chat: buildDefaultChatUri(AgentSession.uri('copilot', 'test-session-1')), toolCallId: 'tc-stream' },
 			}]);
 			assert.deepStrictEqual(terminalManager.outputTerminalData, [
@@ -7683,7 +7683,7 @@ Use the attached image as context.
 				{
 					type: ToolResultContentType.Terminal,
 					resource: terminalUri,
-					title: 'Run Shell Command',
+					title: 'Команда в терминале',
 					isPty: false,
 					result: { exitCode: 0, preview: 'tick 1\ntick 2\n' },
 				},
@@ -8107,7 +8107,7 @@ Use the attached image as context.
 					{
 						type: ToolResultContentType.Terminal,
 						resource: 'agenthost-terminal://shell/test-session-1/tc-shell-exit',
-						title: 'Run Shell Command',
+						title: 'Команда в терминале',
 						isPty: false,
 						result: { exitCode: 127 },
 					},

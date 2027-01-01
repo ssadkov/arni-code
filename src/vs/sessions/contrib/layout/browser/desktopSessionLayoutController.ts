@@ -58,7 +58,7 @@ export class LayoutController extends BaseLayoutController {
 	 * ARNION: until the user opens it, the aux bar stays hidden so the first
 	 * screen is only the chat.
 	 */
-	private _newSessionViewState: INewSessionViewState | undefined = { auxiliaryBarVisible: false };
+	declare private _newSessionViewState: INewSessionViewState;
 
 	/** [D7] `true` while the sidebar is hidden because the controller auto-hid it; only such hides are auto-reverted. */
 	protected _sidebarAutoHidden = false;
@@ -71,6 +71,8 @@ export class LayoutController extends BaseLayoutController {
 	private _hidingAuxiliaryBarForRestore = false;
 
 	protected override _registerViewStateManagement(): void {
+		// The base constructor calls this hook. A class field initializer would overwrite the restored choice after super().
+		this._newSessionViewState = { auxiliaryBarVisible: false };
 		this._loadNewSessionViewState();
 
 		const activeSessionIsCreatedObs = derived<boolean>(reader => {

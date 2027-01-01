@@ -737,6 +737,7 @@ suite('ProviderAutomationService', () => {
 			automation: {
 				id: 'automation-1',
 				name: 'Legacy',
+				delivery: undefined,
 				prompt: 'prompt',
 				schedule: { interval: 'manual', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0 },
 				target: { kind: 'workspace', folderUri: FOLDER, providerId: PROVIDER_ID, sessionTypeId: SESSION_TYPE_ID, isolation: { kind: 'default' } },

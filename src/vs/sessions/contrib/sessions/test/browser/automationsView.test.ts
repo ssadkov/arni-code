@@ -652,7 +652,7 @@ suite('AutomationsCardsWidget', () => {
 			sessionTitle: widget.element.querySelector('.automations-run-session-list .monaco-highlighted-label')?.textContent,
 			fallbackRows: widget.element.querySelectorAll('.automations-run-card').length,
 		}, {
-			schedule: `Daily at ${scheduleTime.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })}`,
+			schedule: `Каждый день в ${scheduleTime.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })}`,
 			sessionTitle: 'Daily review',
 			fallbackRows: 0,
 		});
@@ -682,7 +682,7 @@ suite('AutomationsCardsWidget', () => {
 			sessionRowsAfterCommit: widget.element.querySelectorAll('.automations-run-session-list .session-item').length,
 		}, {
 			title: 'Daily review',
-			status: 'Working...',
+			status: 'Выполняется...',
 			rowPreserved: true,
 			spinnerPreserved: true,
 			spinnerUsesSharedIconSlot: true,
@@ -815,11 +815,11 @@ suite('AutomationsCardsWidget', () => {
 			}, {
 				runningState: {
 					disabled: 'true',
-					label: 'Running',
+					label: 'Выполняется',
 				},
 				restoredState: {
 					disabled: 'false',
-					label: 'Run now',
+					label: 'Запустить сейчас',
 				},
 			});
 		});
@@ -895,9 +895,9 @@ suite('AutomationsCardsWidget', () => {
 		};
 
 		assert.deepStrictEqual({ loadingState, errorState, unavailableState, readyState }, {
-			loadingState: { loading: '', error: 'none', createButton: 'Create Automation', templates: 4 },
-			errorState: { loading: 'none', error: '', createButton: 'Create Automation', description: 'The complete automation catalogue could not be read.', templates: 4 },
-			unavailableState: { loading: 'none', unavailable: '', error: 'none', createButton: 'Create Automation', templates: 4 },
+			loadingState: { loading: '', error: 'none', createButton: 'Новая задача', templates: 4 },
+			errorState: { loading: 'none', error: '', createButton: 'Новая задача', description: 'Не удалось прочитать полный каталог задач.', templates: 4 },
+			unavailableState: { loading: 'none', unavailable: '', error: 'none', createButton: 'Новая задача', templates: 4 },
 			readyState: { loading: 'none', error: 'none', templates: 4 },
 		});
 	});
@@ -917,9 +917,9 @@ suite('AutomationsCardsWidget', () => {
 			savedCards: widget.element.querySelectorAll('.automations-card').length,
 			templatesDisplay: widget.element.querySelector<HTMLElement>('.automations-templates')?.style.display,
 		}, {
-			loadingMessage: 'Loading additional automations...',
-			unavailableMessage: 'Some automations are unavailable.',
-			errorMessage: 'Some automations could not be loaded.',
+			loadingMessage: 'Загрузка дополнительных задач...',
+			unavailableMessage: 'Некоторые задачи недоступны.',
+			errorMessage: 'Некоторые задачи не удалось загрузить.',
 			savedCards: 1,
 			templatesDisplay: 'none',
 		});
@@ -965,12 +965,12 @@ suite('AutomationsCardsWidget', () => {
 		}, {
 			dialogOptions: {
 				initialValues: {
-					name: 'Issue triage',
-					prompt: 'Review new issues, group duplicates, and suggest labels.',
+					name: 'Разбор задач',
+					prompt: 'Просмотрите новые задачи, сгруппируйте дубликаты и предложите метки.',
 					schedule: { interval: 'daily', scheduleHour: 9, scheduleMinute: 0, scheduleDay: 0 },
 				},
 			},
-			accessibleDescription: 'Review new issues, group duplicates, and suggest labels.',
+			accessibleDescription: 'Просмотрите новые задачи, сгруппируйте дубликаты и предложите метки.',
 		});
 	});
 
@@ -1030,7 +1030,7 @@ suite('AutomationsCardsWidget', () => {
 			templateVisible: widget.element.querySelector<HTMLElement>('.automations-templates')?.style.display,
 		}, {
 			createCalls: [submitted],
-			activeElementLabel: 'Edit automation Customized issue triage',
+			activeElementLabel: 'Изменить задачу Customized issue triage',
 			templateVisible: 'none',
 		});
 	});
@@ -1070,7 +1070,7 @@ suite('AutomationsCardsWidget', () => {
 				createCalls: [submitted],
 				catalogueState,
 				templateDisplay: 'none',
-				cardLabel: 'Edit automation Local review',
+				cardLabel: 'Изменить задачу Local review',
 				warningVisible: true,
 			});
 		});
@@ -1115,7 +1115,7 @@ suite('AutomationsCardsWidget', () => {
 			afterRemoval: widget.element.querySelector('.automations-cards-unavailable .automations-cards-state-create-button') === document.activeElement,
 		}, {
 			stateFocus: [true, true, true],
-			afterPopulated: 'Edit automation Daily review',
+			afterPopulated: 'Изменить задачу Daily review',
 			afterRemoval: true,
 		});
 	});
@@ -1187,7 +1187,7 @@ suite('AutomationsCardsWidget', () => {
 			assert.strictEqual(
 				document.activeElement,
 				focusAction === 'stay'
-					? widget.element.querySelector('[aria-label="Edit automation Delayed automation"]')
+					? widget.element.querySelector('[aria-label="Изменить задачу Delayed automation"]')
 					: widget.element,
 			);
 		});
@@ -1253,7 +1253,7 @@ suite('AutomationsCardsWidget', () => {
 			info: dialogService.infos,
 			createCalls: automationService.createCalls,
 		}, {
-			info: ['Automations are disabled.'],
+			info: ['Запланированные задачи отключены.'],
 			createCalls: [],
 		});
 	});
@@ -1331,7 +1331,7 @@ suite('AutomationsCardsWidget', () => {
 		}, {
 			dialogOptions: {
 				initialValues: {
-					name: 'Daily review Copy',
+					name: 'Daily review — копия',
 					prompt: 'Review all open issues',
 					schedule: source.schedule,
 					target: source.target,
@@ -1348,7 +1348,7 @@ suite('AutomationsCardsWidget', () => {
 	test('duplicate creates the automation with values submitted from the dialog', async () => {
 		const { automationDialogService, automationService, instantiationService } = setup();
 		const source = automation({ name: 'Daily review' });
-		const existingCopy = automation({ id: 'copy', name: 'Daily review Copy' });
+		const existingCopy = automation({ id: 'copy', name: 'Daily review — копия' });
 		automationService.setAutomations([source, existingCopy]);
 		const submitted: ICreateAutomationOptions = {
 			name: 'Customized copy',
@@ -1371,9 +1371,9 @@ suite('AutomationsCardsWidget', () => {
 			createCalls: automationService.createCalls,
 			createdNames: automationService.automations.get().map(item => item.name),
 		}, {
-			initialName: 'Daily review Copy 2',
+			initialName: 'Daily review — копия 2',
 			createCalls: [submitted],
-			createdNames: ['Customized copy', 'Daily review', 'Daily review Copy'],
+			createdNames: ['Customized copy', 'Daily review', 'Daily review — копия'],
 		});
 	});
 
@@ -1393,7 +1393,7 @@ suite('AutomationsCardsWidget', () => {
 		await instantiationService.invokeFunction(accessor => command.handler(accessor, source));
 
 		assert.deepStrictEqual(automationDialogService.lastOptions?.initialValues, {
-			name: 'Legacy review Copy',
+			name: 'Legacy review — копия',
 			prompt: source.prompt,
 			schedule: source.schedule,
 			target: source.target,
@@ -1427,7 +1427,7 @@ suite('AutomationsCardsWidget', () => {
 				args: [error],
 			}],
 			dialogErrors: [{
-				message: 'Failed to duplicate automation.',
+				message: 'Не удалось дублировать задачу.',
 				detail: 'dialog failed',
 			}],
 		});
@@ -1441,7 +1441,7 @@ suite('AutomationsCardsWidget', () => {
 		automationDialogService.result = {
 			kind: 'create',
 			value: {
-				name: 'Daily review Copy',
+				name: 'Daily review — копия',
 				prompt: source.prompt,
 				schedule: source.schedule,
 				target: source.target,
@@ -1478,7 +1478,7 @@ suite('AutomationsCardsWidget', () => {
 				args: [error],
 			}],
 			dialogErrors: [{
-				message: 'Failed to duplicate automation.',
+				message: 'Не удалось дублировать задачу.',
 				detail: 'create failed',
 			}],
 		});
@@ -1567,8 +1567,8 @@ suite('AutomationsCardsWidget', () => {
 			automationEnabled: true,
 			loggedErrors: ['[Automations] Failed to disable automation'],
 			dialogErrors: [{
-				message: 'Failed to disable automation.',
-				detail: 'This automation changed before it could be disabled. Try again.',
+				message: 'Не удалось отключить задачу.',
+				detail: 'Задача изменилась до отключения. Попробуйте ещё раз.',
 			}],
 		});
 	});
@@ -1585,8 +1585,8 @@ suite('AutomationsCardsWidget', () => {
 		await dialogService.errorCalled.p;
 
 		assert.deepStrictEqual(dialogService.errors, [{
-			message: 'Failed to disable automation.',
-			detail: 'This automation was deleted before it could be disabled.',
+			message: 'Не удалось отключить задачу.',
+			detail: 'Задача была удалена до отключения.',
 		}]);
 	});
 
@@ -1614,13 +1614,13 @@ suite('AutomationsCardsWidget', () => {
 			runs: automationService.runs.get(),
 		}, {
 			confirmations: [{
-				message: 'Delete automation "Daily review"?',
-				detail: 'This will permanently delete the automation and its run history.',
-				primaryButton: 'Delete',
+				message: 'Удалить задачу «Daily review»?',
+				detail: 'Задача и история её запусков будут удалены безвозвратно.',
+				primaryButton: 'Удалить',
 			}, {
-				message: 'Delete automation "Daily review"?',
-				detail: 'This will permanently delete the automation and its run history.',
-				primaryButton: 'Delete',
+				message: 'Удалить задачу «Daily review»?',
+				detail: 'Задача и история её запусков будут удалены безвозвратно.',
+				primaryButton: 'Удалить',
 			}],
 			deleteCalls: [source.id],
 			automations: [],
@@ -1688,7 +1688,7 @@ suite('AutomationsCardsWidget', () => {
 				args: [error],
 			}],
 			dialogErrors: [{
-				message: 'Failed to delete automation.',
+				message: 'Не удалось удалить задачу.',
 				detail: 'delete failed',
 			}],
 		});
@@ -1800,7 +1800,7 @@ suite('AutomationsCardsWidget', () => {
 		}, {
 			isRead: false,
 			unreadClass: true,
-			error: [{ message: 'Failed to open automation run.', detail: 'open failed' }],
+			error: [{ message: 'Не удалось открыть запуск задачи.', detail: 'open failed' }],
 		});
 	});
 
@@ -1919,7 +1919,7 @@ suite('AutomationsCardsWidget', () => {
 
 		assert.deepStrictEqual({
 			deleteVisible: !!getSessionAction(widget, 'Delete'),
-			stopVisible: !!getSessionAction(widget, 'Stop'),
+			stopVisible: !!getSessionAction(widget, 'Остановить'),
 		}, {
 			deleteVisible: false,
 			stopVisible: true,
@@ -2058,7 +2058,7 @@ suite('AutomationsCardsWidget', () => {
 		automationService.setRuns([run({ status: 'running' })]);
 		await waitForSessionActions();
 
-		const stopButton = getSessionAction(widget, 'Stop');
+		const stopButton = getSessionAction(widget, 'Остановить');
 		assert.ok(stopButton);
 		stopButton.click();
 		await Promise.resolve();
@@ -2069,7 +2069,7 @@ suite('AutomationsCardsWidget', () => {
 			openCalls: sessionsService.openCalls,
 			deleteButtonVisible: !!getSessionAction(widget, 'Delete'),
 		}, {
-			label: 'Stop',
+			label: 'Остановить',
 			cancelCurrentRequestCalls: 1,
 			openCalls: 0,
 			deleteButtonVisible: false,
@@ -2084,7 +2084,7 @@ suite('AutomationsCardsWidget', () => {
 		sessionsManagementService.cancelError = new Error('stop failed');
 		await waitForSessionActions();
 
-		const stopButton = getSessionAction(widget, 'Stop');
+		const stopButton = getSessionAction(widget, 'Остановить');
 		assert.ok(stopButton);
 		stopButton.click();
 		await dialogService.errorCalled.p;
@@ -2094,7 +2094,7 @@ suite('AutomationsCardsWidget', () => {
 			error: dialogService.errors,
 		}, {
 			enabled: true,
-			error: [{ message: 'Failed to stop the automation run session.', detail: 'stop failed' }],
+			error: [{ message: 'Не удалось остановить сессию запуска задачи.', detail: 'stop failed' }],
 		});
 	});
 
@@ -2147,8 +2147,8 @@ suite('AutomationsCardsWidget', () => {
 		await dialogService.errorCalled.p;
 
 		assert.deepStrictEqual(dialogService.errors, [{
-			message: 'Failed to update automation.',
-			detail: 'This automation changed while the dialog was open. Reopen it to review the latest values.',
+			message: 'Не удалось обновить задачу.',
+			detail: 'Эта задача изменилась, пока диалог был открыт. Откройте его снова, чтобы увидеть актуальные значения.',
 		}]);
 	});
 
@@ -2171,7 +2171,7 @@ suite('AutomationsCardsWidget', () => {
 				args: [error],
 			}],
 			dialogErrors: [{
-				message: 'Failed to update automation.',
+				message: 'Не удалось обновить задачу.',
 				detail: 'dialog failed',
 			}],
 		});
@@ -2186,7 +2186,7 @@ suite('AutomationsCardsWidget', () => {
 		await dialogService.errorCalled.p;
 
 		assert.deepStrictEqual(dialogService.errors, [{
-			message: 'Failed to run automation.',
+			message: 'Не удалось запустить задачу.',
 			detail: 'runner failed',
 		}]);
 	});
@@ -2205,21 +2205,22 @@ suite('AutomationsCardsWidget', () => {
 			info: dialogService.infos,
 			updateCalls: automationService.updateCalls,
 		}, {
-			info: ['Automations are disabled.'],
+			info: ['Запланированные задачи отключены.'],
 			updateCalls: 0,
 		});
 	});
 
 	test('accessible view includes automation and run content', () => {
 		assert.strictEqual(
-			buildAutomationsAccessibleContent([automation()], [run({ status: 'failed', errorMessage: 'boom' })], 'ready').includes('Daily review, Failed'),
+			buildAutomationsAccessibleContent([automation()], [run({ status: 'failed', errorMessage: 'boom' })], 'ready').includes('Daily review, С ошибкой'),
 			true,
 		);
 	});
 
 	test('accessible view includes templates when there are no automations', () => {
+		const time = new Date(Date.UTC(2000, 0, 1, 9)).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
 		assert.strictEqual(
-			buildAutomationsAccessibleContent([], [], 'ready').includes('Issue triage, Daily at 9:00 AM. Review new issues, group duplicates, and suggest labels.'),
+			buildAutomationsAccessibleContent([], [], 'ready').includes(`Разбор задач, Каждый день в ${time}. Просмотрите новые задачи, сгруппируйте дубликаты и предложите метки.`),
 			true,
 		);
 	});
@@ -2233,7 +2234,7 @@ suite('AutomationsCardsWidget', () => {
 			const provider = instantiationService.invokeFunction(accessor => help.getProvider(accessor));
 			assert.ok(provider);
 			disposables.add(provider);
-			return provider.provideContent().includes('Tab to a template');
+			return provider.provideContent().includes('Tab к шаблону');
 		};
 		const states: readonly AutomationCatalogueState[] = ['loading', 'unavailable', 'error', 'ready'];
 		const emptyCatalogueHelp = states.map(state => {
@@ -2257,9 +2258,9 @@ suite('AutomationsCardsWidget', () => {
 			unavailable: buildAutomationsAccessibleContent([], [], 'unavailable').split('\n').slice(0, 2),
 			error: buildAutomationsAccessibleContent([], [], 'error').split('\n').slice(0, 2),
 		}, {
-			loading: ['Automations', 'Loading automations.'],
-			unavailable: ['Automations', 'Some automations are unavailable. One or more providers are disconnected, disabled, or do not support automations.'],
-			error: ['Automations', 'Unable to load automations.'],
+			loading: ['Запланировано', 'Загрузка задач.'],
+			unavailable: ['Запланировано', 'Некоторые задачи недоступны. Один или несколько провайдеров отключены, выключены или не поддерживают задачи.'],
+			error: ['Запланировано', 'Не удалось загрузить задачи.'],
 		});
 	});
 
@@ -2269,7 +2270,7 @@ suite('AutomationsCardsWidget', () => {
 			const content = buildAutomationsAccessibleContent([], [], state);
 			return {
 				state,
-				claimsEmpty: content.includes('No automations.'),
+				claimsEmpty: content.includes('Нет задач.'),
 				templatesIncluded: AUTOMATION_TEMPLATES.every(template => content.includes(template.name)),
 			};
 		});
@@ -2288,9 +2289,9 @@ suite('AutomationsCardsWidget', () => {
 			unavailable: buildAutomationsAccessibleContent([automation()], [], 'unavailable').split('\n').slice(0, 2),
 			error: buildAutomationsAccessibleContent([automation()], [], 'error').split('\n').slice(0, 2),
 		}, {
-			loading: ['Automations', 'Additional automations are loading.'],
-			unavailable: ['Automations', 'Some automations are unavailable.'],
-			error: ['Automations', 'Some automations could not be loaded.'],
+			loading: ['Запланировано', 'Загружаются дополнительные задачи.'],
+			unavailable: ['Запланировано', 'Некоторые задачи недоступны.'],
+			error: ['Запланировано', 'Некоторые задачи не удалось загрузить.'],
 		});
 	});
 
@@ -2310,7 +2311,7 @@ suite('AutomationsCardsWidget', () => {
 		const updatedCard = widget.element.querySelector<HTMLElement>('.automations-run-session-list .session-item');
 		assert.ok(updatedCard);
 		assert.strictEqual(updatedCard.classList.contains('needs-input'), true);
-		assert.ok(getSessionAction(widget, 'Stop'));
+		assert.ok(getSessionAction(widget, 'Остановить'));
 	});
 
 	test('needs-input indicator reverts when session status returns to InProgress', () => {

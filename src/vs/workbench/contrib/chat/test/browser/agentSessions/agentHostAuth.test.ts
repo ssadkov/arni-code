@@ -1108,7 +1108,7 @@ suite('modelRequiresAgentAuthentication', () => {
 			optionalResourceByok: false,
 			optionalResourceCopilot: true,
 			optionalResourceUnknown: true,
-			optionalResourceSignedOutDisabled: true,
+			optionalResourceSignedOutDisabled: false,
 			optionalResourceWithoutByok: false,
 			noProtectedResource: false,
 		});
@@ -1352,7 +1352,7 @@ suite('resolveAuthenticationInteractively', () => {
 
 	const disposables = ensureNoDisposablesAreLeakedInTestSuite();
 
-	test('uses an existing token before prompting and dedupes repeated checks', async () => {
+	test('forwards the current token after each explicit product sign-in', async () => {
 		let createSessionCalls = 0;
 		const authService = createMockAuthService({
 			getOrActivateProviderIdForServer: () => Promise.resolve('provider-1'),
@@ -1370,7 +1370,8 @@ suite('resolveAuthenticationInteractively', () => {
 		});
 		const requests: { resource: string; scopes?: readonly string[]; token: string }[] = [];
 		const cache = new AgentHostAuthTokenCache();
-		const instantiationService = createAuthInstantiationService(disposables, authService);
+		const commands = new TestCommandService();
+		const instantiationService = createAuthInstantiationService(disposables, authService, commands);
 
 		const options: IAgentHostAuthenticationOptions = {
 			authTokenCache: cache,
@@ -1384,9 +1385,13 @@ suite('resolveAuthenticationInteractively', () => {
 			await instantiationService.invokeFunction(resolveAuthenticationInteractively, [protectedResource], options),
 		];
 
+		assert.strictEqual(commands.calls.length, 2);
 		assert.deepStrictEqual({ results, requests, createSessionCalls }, {
 			results: [true, true],
-			requests: [{ resource: protectedResource.resource, scopes: ['read'], token: 'existing-token' }],
+			requests: [
+				{ resource: protectedResource.resource, scopes: ['read'], token: 'existing-token' },
+				{ resource: protectedResource.resource, scopes: ['read'], token: 'existing-token' },
+			],
 			createSessionCalls: 0,
 		});
 	});
@@ -1417,7 +1422,7 @@ suite('resolveAuthenticationInteractively', () => {
 				args: [undefined, {
 					forceSignInDialog: true,
 					additionalScopes: ['read'],
-					dialogTitle: 'Sign in to use GitHub Copilot',
+					dialogTitle: 'Войдите, чтобы пользоваться агентом',
 					disableChatViewReveal: true,
 					returnResult: true,
 				}],
