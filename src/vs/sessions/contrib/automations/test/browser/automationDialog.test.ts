@@ -726,7 +726,7 @@ suite('Automation workspace trust', () => {
 				result: trustResult === true,
 				trustRequests: [{
 					uri: FOLDER.toString(),
-					message: 'An agent session will be able to read files, run commands, and make changes in this folder.',
+					message: 'Сессия агента сможет читать файлы, выполнять команды и вносить изменения в этой папке.',
 				}],
 			});
 		});
@@ -1080,7 +1080,7 @@ suite('Automation branch picker', () => {
 			mode: 'worktree',
 			selectedBranch: 'feature/saved',
 			persistedBranch: undefined,
-			reason: 'feature/saved. Session capabilities are loading.',
+			reason: 'feature/saved. Загружаются возможности сессии.',
 		});
 
 		setProviderAvailable();
@@ -1109,7 +1109,7 @@ suite('Automation branch picker', () => {
 		const form = document.createElement('form');
 
 		updateSaveButtonState(undefined, state, validation, form, () => 'prompt', () => undefined);
-		assert.strictEqual(validation.branchError, 'A branch is required for Worktree isolation.');
+		assert.strictEqual(validation.branchError, 'Для изоляции в worktree нужна ветка.');
 
 		updateSaveButtonState(undefined, state, validation, form, () => 'prompt', () => 'main');
 		assert.strictEqual(validation.branchError, undefined);
@@ -1149,7 +1149,7 @@ suite('Automation branch picker', () => {
 				nameError: undefined,
 				promptError: undefined,
 				folderError: undefined,
-				sessionTypeError: 'Session type is required.',
+				sessionTypeError: 'Нужен тип сессии.',
 				branchError: undefined,
 				telegramError: undefined,
 			},
@@ -1169,7 +1169,7 @@ suite('Automation branch picker', () => {
 		const form = document.createElement('form');
 
 		updateSaveButtonState(undefined, state, validation, form, () => 'prompt', () => undefined, () => false);
-		assert.strictEqual(validation.telegramError, 'Link a private Telegram chat first.');
+		assert.strictEqual(validation.telegramError, 'Сначала привяжите личный чат Telegram.');
 
 		updateSaveButtonState(undefined, state, validation, form, () => 'prompt', () => undefined, () => true);
 		assert.strictEqual(validation.telegramError, undefined);

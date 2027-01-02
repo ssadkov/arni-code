@@ -145,10 +145,10 @@
 ![screenshot](https://hediet-screenshots.azurewebsites.net/images/0eff7001dde59fa6a28e994095e643dc0afc593352252bf45b34a15da4be2f42)
 
 #### chat/input/chatInput/CopilotHarnessCompactPickers/Dark
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/4a0314153468b84bb81bd087804f19b1a3181ef322d1d88e37a9ddfb67fa4e74)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/3ceadcab4cbe60791b2b0f81c708b273ca85e8be9796a019cd1c3a74bc92a357)
 
 #### chat/input/chatInput/CopilotHarnessCompactPickers/Light
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/6f6751b15a0a8973b1adb870c688fcd4e3467744c3fa7cb5562186032255dc95)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/c434e87bbc8802749e6adc3597290fd2255bd84a85b81fe1a9ad1e1417bc7df1)
 
 #### chat/petAchievements/standaloneModal/chatPetAchievementsEditor/MixedSelected/Dark
 ![screenshot](https://hediet-screenshots.azurewebsites.net/images/2bd9c5e744b514d97d1ff309a1692f239c4f880464507430f9458946853f3db1)
@@ -247,121 +247,121 @@
 ![screenshot](https://hediet-screenshots.azurewebsites.net/images/0fe9bb7434b473795187b0545ccaed6aa77af4b7e9f90890dc8885c7f31ddebb)
 
 #### sessions/chat/newWidget/newChatWidget/NewSessionAttachedContext/Dark
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/8d645ad50d59242fcc6c7b4b2c83b1af2cac745d06ea776bee35870e524bb379)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/3a5eacf81204f7b5acc5c71cfeaa78d61fc85b273b15f6a53542b51305c818e8)
 
 #### sessions/chat/newWidget/newChatWidget/NewSessionAttachedContext/Light
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/21881ffa51a4e8b25c2213de9264579b61b1ace56bab8dccfbe22c6826b32c9f)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/43b5c9eb2580a8049888b0119161964e2977f276d92c007a9f776cae4406cb01)
 
 #### sessions/chat/newWidget/newChatWidget/NewSessionAutoModel/Dark
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/25d983c056dadd0192128f8709d418710da83cc33a09280d239d433c8c0a029a)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/67c38aeb2d6d9dab3a9c9901e20c9a4abeb6923c0cfccf63a7d923fb097a23ac)
 
 #### sessions/chat/newWidget/newChatWidget/NewSessionAutoModel/Light
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/f90479fce186b2ae443d4447d16ece06664c62cb3a048345350c37ba608ee7e2)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/c0333118caeea08c7882c218236f6419cf0304644f7ea0f786b9104169ffc673)
 
 #### sessions/chat/newWidget/newChatWidget/NewSessionChatBackground/Dark
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/bb7c535d29d1b120d6bbb3e1261ac1b752970477a9ad06a663ca7ea33b81583b)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/5eae3d6622cd88e7a03ecf0abdf9dc81c8c385eaeedfffca8f14bf1b74b2150e)
 
 #### sessions/chat/newWidget/newChatWidget/NewSessionChatBackground/Light
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/ddff1c2d7b759d0d4f58baceb081eeb958975a522e7aba004ad7765e45338f34)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/8856edd511a716ffd02e9782d3d733d9aa55ae6c505d7df5053d7cb0c858b8a2)
 
 #### sessions/chat/newWidget/newChatWidget/NewSessionCompactAutoModel/Dark
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/c026fb6d91d23114dae6b66688ae3a8809bd15916b7cdf1ff5d0484e83c90583)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/a5026cb6e677b8c7320105f33d9ab4b58cd8c36e6c8ba48dae6f5807555c663a)
 
 #### sessions/chat/newWidget/newChatWidget/NewSessionCompactAutoModel/Light
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/db0e31c703002e303c280d941f08e5db40847f6b38ac477f8b43b3b79ab3cd69)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/3d759a2e8fd2c2b7bdddae53b20e75b65dfc25ee923f1962c2ec17527fc9be2e)
 
 #### sessions/chat/newWidget/newChatWidget/NewSessionDefault/Dark
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/cf84f73dbb1ac6a3a271c75825623b7c65d92789f59db1ef7b505557f95df2ff)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/81c392d0cab8acf0a0512185d3f50a3691ae360209d2111744a2d2dff3f6d927)
 
 #### sessions/chat/newWidget/newChatWidget/NewSessionDefault/Light
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/180cb6633f8c78d01b6fb57393d0c6b836d75f85145d51bf6803314f62aaf9ca)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/50763ba0329f6268c56b137443dcda071ac89f7f2c819469a5e4773a841fdc71)
 
 #### sessions/chat/newWidget/newChatWidget/NewSessionGitHubContextPicker/Dark
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/cf84f73dbb1ac6a3a271c75825623b7c65d92789f59db1ef7b505557f95df2ff)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/81c392d0cab8acf0a0512185d3f50a3691ae360209d2111744a2d2dff3f6d927)
 
 #### sessions/chat/newWidget/newChatWidget/NewSessionGitHubContextPicker/Light
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/180cb6633f8c78d01b6fb57393d0c6b836d75f85145d51bf6803314f62aaf9ca)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/50763ba0329f6268c56b137443dcda071ac89f7f2c819469a5e4773a841fdc71)
 
 #### sessions/chat/newWidget/newChatWidget/NewSessionPhoneAttachedContext/Dark
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/a0e7deb9743670d408305b92ff714d8a64f4f77780a4d2150ca062d08856208b)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/387e1421d548a73c55ca269614ff3ab77ea229e73cbc185f9ab81f62142b9939)
 
 #### sessions/chat/newWidget/newChatWidget/NewSessionPhoneAttachedContext/Light
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/b6f1e3f2e214f833606c619bac2b804b7eecb3a7e45e1ea16150115d8ae0f70c)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/dbd579b132ecb04e2f1fbf2e19ec2dcf1a3e9bde9e756736dc3df3be6f6bf9b8)
 
 #### sessions/chat/newWidget/newChatWidget/NewSessionRemoteWorkspace/Dark
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/1daf081d3ee6e6d46909039c0a0375f67af8fbfc931f09452e4b6c6b3ae66af7)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/738bebf0398910775e969c737e99096f5938f8e2aea938563e20019068dbb067)
 
 #### sessions/chat/newWidget/newChatWidget/NewSessionRemoteWorkspace/Light
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/1196696330713fa5d98d22701e7edb1c26ca73f964564aaed16b2c91af34f53b)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/bcfe1fbf630d60bc0e72f6dbd68b1550c59abdc58c305d824f578c01bf99123a)
 
 #### sessions/chat/newWidget/newChatWidget/NewSessionWorkspacePicker/Dark
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/6e9992d4663a6ad6fe448f154681a68bedc89cc863d3c191ebca92549955664c)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/2ad9e231c4c79286732f2028a08e1ed1214d61920ab47cb68c93de7cb8c30101)
 
 #### sessions/chat/newWidget/newChatWidget/NewSessionWorkspacePicker/Light
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/980fa555083b7c0fdaed41b0d1ec2e0d8bb805578280a8932006e8b95cfa7ded)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/bc61498f039fbf81363ba63cca0f157a83b73962a686032947aef0e804969f15)
 
 #### sessions/sessionsList/SessionsList_AutomationsNewBadge_Accent/Dark
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/75cb51ad8b1f6ecb8c3891c2ee1d260a45d293c502bef1c33ce0df915c543aa0)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/18ee8ad403f25d98c0e84ee48ad3d432264b860735c4403c76412891a53e9706)
 
 #### sessions/sessionsList/SessionsList_AutomationsNewBadge_Accent/DarkHighContrast
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/2e624aeed24ef3d79e54a89d5e03ac4b2cd40ec4c7e35bdca430bc5729e36449)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/ae5a6cac1f2403518442c94f5994441821fabd00b508e8166dcb693dd4b48394)
 
 #### sessions/sessionsList/SessionsList_AutomationsNewBadge_Accent/Light
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/7f23bf5ec8cc6dca4984588a2799bfd8c474b9cbfdc46b7492dc560674824e50)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/45b7917522c21b7d2a64b94ee0078d7f12a6443d6f39ec08115cfe3bd76973c9)
 
 #### sessions/sessionsList/SessionsList_AutomationsNewBadge_Narrow/Dark
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/721b660cdd0da4558a1d9eaae3963b1f43e09e55d7ea95ccd50b7f32e4c38b6e)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/734b7677ed37e3ecf098e29c79f311562222e40e41b61a1130e98fbfd6a075c4)
 
 #### sessions/sessionsList/SessionsList_AutomationsNewBadge_Narrow/DarkHighContrast
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/f9ccc89121f0b10fb398a0ceb1f9302211dbb069e22cd6d13ede9f3411d4fcc9)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/942886226915ffcd018c03f23d02d93a28d31f86b4f43f62723cb22b84213a24)
 
 #### sessions/sessionsList/SessionsList_AutomationsNewBadge_Narrow/Light
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/b33a584913c10c11ccb45516c2d4977eb545a6a5f0d4505f39260927f2fe4cf9)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/dca6dd1d4661916d6f15d4a07e599ce92c58407691d792ee437e69f2dac1aa9a)
 
 #### sessions/sessionsList/SessionsList_AutomationsNewBadge_Running/Dark
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/11d54edf2c2960a6be90647e26f5c2a664b18b7a8080e1497e60b523f1b3118d)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/b9ec4d31bc58f8bcbe097bf83b522ee026bb9acd7993ae596bd0b7c96960776b)
 
 #### sessions/sessionsList/SessionsList_AutomationsNewBadge_Running/DarkHighContrast
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/b7852b606c3e4f28f354a58bfa342262c6800407b7494d8c6e1328452f1bb10a)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/745b9abb188457de3de533ee84797f1d7ebee51519c50eecd45c6f8ddfdeab47)
 
 #### sessions/sessionsList/SessionsList_AutomationsNewBadge_Running/Light
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/05183fa9e5bbe592f5d711d9661dfed3b6a8d7ea31f0d5c3b916787a8c954aa1)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/31472a31c5c3e621a05219b1d8b02c5fc7b6045a2b22a3ae857e5837fad8f41c)
 
 #### sessions/sessionsList/SessionsList_AutomationsNewBadge_Soft/Dark
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/63f328b18b2118f81d740621197c5e42d12807b627d657f15348fedda043aec6)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/81f1fb9ebb9e2d6306a0fa42a45454cc153f846055477c3c87af5fc26cadfb02)
 
 #### sessions/sessionsList/SessionsList_AutomationsNewBadge_Soft/DarkHighContrast
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/da60851cc3372baac8d29fd6ed651b39cc66347474b4c412788a255672484e87)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/ee9f44ab8150da0d3217755a225b211b0d0298c2c3b21323139bb92c80332c86)
 
 #### sessions/sessionsList/SessionsList_AutomationsNewBadge_Soft/Light
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/af268bfa64dd8a47c8e05e756742156c27b0ff49306146e2aa343260b5838735)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/bec2ff8db7251bf5b2f70fcc5d04c69e452e43fa783e5f6d7bc5a9761a6fa733)
 
 #### sessions/sessionsList/SessionsList_AutomationsNewBadge/Dark
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/4c6dfa53103d4a06dd28aa56baad6798cd36894da97bffc351618aed8b10396f)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/f0f84d3dff4c65239a9a02933727a30da3add182976e497115619ff0f07114ce)
 
 #### sessions/sessionsList/SessionsList_AutomationsNewBadge/DarkHighContrast
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/2e624aeed24ef3d79e54a89d5e03ac4b2cd40ec4c7e35bdca430bc5729e36449)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/ae5a6cac1f2403518442c94f5994441821fabd00b508e8166dcb693dd4b48394)
 
 #### sessions/sessionsList/SessionsList_AutomationsNewBadge/Light
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/0154b8cd8302a62959c0a067e02aadc24d27a54d85891dd19fb9e9b4d99362f2)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/423f0247d030271469bd85532f85aaafbe5f4bf74fdc7f84cca7f82791cc2bdf)
 
 #### sessions/sessionsList/SessionsList_LightweightNewButton/Dark
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/d8f12a4790516fe09f20ccff0012b2422bac95e48c7f3360af36c254b31b57dc)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/75d7d5d0d8ef8b78bfa449bad1d60140848faad836eb5de257014a0bb94244d3)
 
 #### sessions/sessionsList/SessionsList_LightweightNewButton/DarkHighContrast
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/50c9d63b886aa15e5aab690fca127c675b135ac76c12a36afa65cc40200e985b)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/8fc0e492954119a2f98005b62aa3314ef8720405168178aeaba249484e156cae)
 
 #### sessions/sessionsList/SessionsList_LightweightNewButton/Light
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/27750194694cd6b4941e11c7752732c04f934269141b93ad9bbd6131217ace45)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/097a9aa8365c4fcdbe318eac29d3c8dc1a8c032f4aa99a54d0749d617070e804)
 
 #### sessions/sessionsList/SessionsList_LightweightNewButtonWithKeybindingBackground/Dark
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/9d8a57cfaff4101c600dd6bb8464d48973ecd0751b4470664ec7fb2d6553b008)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/fce09e78e3bb5a38791669cebcfcac654e2bf6ca88288c6f9a56306c9441c47a)
 
 #### sessions/sessionsList/SessionsList_LightweightNewButtonWithKeybindingBackground/DarkHighContrast
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/4ada330a003107db5221c84f4662aff80f1f4b541877e80420c0cf22918bf5b2)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/283c8af71ec5008357e3a1a08a8ccdd9128c7e5a70eb1685c471cfa3dac179ef)
 
 #### sessions/sessionsList/SessionsList_LightweightNewButtonWithKeybindingBackground/Light
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/54f5cf2d72ea720ff9c6f07388c686f91f7541abff62ef516b321588260da824)
+![screenshot](https://hediet-screenshots.azurewebsites.net/images/fa4f064a77ead1374488374ea570580db531105c25a7bc74a53dc1a134a1e8b2)
 
 #### sessions/sessionsList/SessionsList_NarrowHoverToolbar/Dark
 ![screenshot](https://hediet-screenshots.azurewebsites.net/images/8af0c707c9c8e321ac7c8fd792b3c242a0d394cdaf68c3fe1c61804095395030)

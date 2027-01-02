@@ -9837,6 +9837,10 @@
 		"vs/workbench/contrib/chat/browser/agentSessions/agentHost/agentHostTerminalContribution": {
 			"agentHostTerminal.local": "Локальный"
 		},
+		"vs/workbench/contrib/chat/browser/agentSessions/agentHost/agentHostTerminalSettings.contribution": {
+			"chat.agentHost.customTerminalTool.enabled": "Если этот параметр включен, сеансы пакета SDK Copilot будут использовать переопределение инструмента терминала узла агента вместо стандартного поведения терминала SDK.",
+			"interactiveSessionConfigurationTitle": "Чат"
+		},
 		"vs/workbench/contrib/chat/browser/agentSessions/agentHost/agentSessionSettings.contribution": {
 			"agentSessionSettings.label": "Session Settings",
 			"openAgentSessionSettings": "Open Session Settings"
@@ -10789,7 +10793,6 @@
 			"chat.agentHost.agentDebugLog.enabled": "Enable agent debug logging for agent host sessions: surface their debug events in the agent debug panel. Takes effect immediately; only sessions that run while this is enabled are captured.",
 			"chat.agentHost.agentDebugLog.maxEventsInMemory": "Maximum number of debug events kept in memory per agent host session for the agent debug panel. Older events beyond this limit are dropped from the in-memory buffer, which also lowers the totals (such as token usage) shown in the panel overview.",
 			"chat.agentHost.ahpJsonlLogging": "Если параметр включен, все транспортные сообщения AHP, связанные с подключениями к узлам агентов, записываются в файлы JSONL, расположенные в каталоге журналов Windows.",
-			"chat.agentHost.customTerminalTool.enabled": "Если этот параметр включен, сеансы пакета SDK Copilot будут использовать переопределение инструмента терминала узла агента вместо стандартного поведения терминала SDK.",
 			"chat.agentHost.modelCapabilityOverrides": "Per-model capability overrides for Copilot SDK agent sessions, keyed by model id, intended for evaluating preview models against an existing model's profile. For each model id, declare an aliased `family` (for example `claude-opus-4-8`) to route the model to that family's tuned system prompt without a code change; the model id sent to the runtime is unaffected. Only affects Copilot CLI agent sessions.\r\n\r\n**Note**: This is an advanced setting for experimentation.",
 			"chat.agentHost.modelCapabilityOverrides.family": "Alias the model's family for prompt/capability routing (e.g. `claude-opus-4-8`).",
 			"chat.agentHost.opus48Prompt.enabled": "При включении этой функции сеансы Copilot SDK, работающие с моделью Claude Opus 4.8, применяют настройки раздела системного запроса, оптимизированные для Opus 4.8, поверх стандартного системного сообщения.",

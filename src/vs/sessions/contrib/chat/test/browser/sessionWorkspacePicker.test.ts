@@ -2592,12 +2592,12 @@ suite('AutomationsWorkspacePicker', () => {
 				label: container.querySelector('.sessions-chat-dropdown-label')?.textContent,
 				ariaLabel: container.querySelector('.action-label')?.getAttribute('aria-label'),
 				recentsUnchanged: originalRecents === storage.get(STORAGE_KEY_RECENT_WORKSPACES, StorageScope.PROFILE),
-				noWorkspaceAvailable: picker.getItems().some(item => item.label === 'No workspace'),
+				noWorkspaceAvailable: picker.getItems().some(item => item.label === 'Без папки'),
 			}, {
 				initialUri: undefined,
 				afterRefresh: undefined,
-				label: 'Select workspace',
-				ariaLabel: 'Pick a workspace for this automation',
+				label: 'Выберите рабочую область',
+				ariaLabel: 'Выберите рабочую область для этой задачи',
 				recentsUnchanged: true,
 				noWorkspaceAvailable: true,
 			});
@@ -2628,7 +2628,7 @@ suite('AutomationsWorkspacePicker', () => {
 		providersService.setProviders([provider]);
 		await timeout(0);
 		const seededTarget = picker.selectedFolderUri?.toString();
-		await picker.select('No workspace');
+		await picker.select('Без папки');
 		const quickChat = model.isQuickChat;
 		await picker.select('local/project');
 
@@ -2675,13 +2675,13 @@ suite('AutomationsWorkspacePicker', () => {
 		const readPresentation = () => ({
 			triggerLabel: container.querySelector('.sessions-chat-dropdown-label')?.textContent,
 			triggerAriaLabel: container.querySelector('.action-label')?.getAttribute('aria-label'),
-			items: picker.getItemStates().filter(item => item.label === 'No workspace' || item.label === 'local/project'),
+			items: picker.getItemStates().filter(item => item.label === 'Без папки' || item.label === 'local/project'),
 			isQuickChat: model.isQuickChat,
 			folderUri: model.folderUri?.toString(),
 		});
 
 		const workspace = readPresentation();
-		await picker.select('No workspace');
+		await picker.select('Без папки');
 		const noWorkspace = readPresentation();
 		await picker.select('local/project');
 
@@ -2692,19 +2692,19 @@ suite('AutomationsWorkspacePicker', () => {
 		}, {
 			workspace: {
 				triggerLabel: 'local/project',
-				triggerAriaLabel: 'Automation target, local/project',
+				triggerAriaLabel: 'Цель задачи, local/project',
 				items: [
-					{ label: 'No workspace', checked: false },
+					{ label: 'Без папки', checked: false },
 					{ label: 'local/project', checked: true },
 				],
 				isQuickChat: false,
 				folderUri: folderUri.toString(),
 			},
 			noWorkspace: {
-				triggerLabel: 'No workspace',
-				triggerAriaLabel: 'Automation target, No workspace',
+				triggerLabel: 'Без папки',
+				triggerAriaLabel: 'Цель задачи, Без папки',
 				items: [
-					{ label: 'No workspace', checked: true },
+					{ label: 'Без папки', checked: true },
 					{ label: 'local/project', checked: false },
 				],
 				isQuickChat: true,
@@ -2712,9 +2712,9 @@ suite('AutomationsWorkspacePicker', () => {
 			},
 			restoredWorkspace: {
 				triggerLabel: 'local/project',
-				triggerAriaLabel: 'Automation target, local/project',
+				triggerAriaLabel: 'Цель задачи, local/project',
 				items: [
-					{ label: 'No workspace', checked: false },
+					{ label: 'Без папки', checked: false },
 					{ label: 'local/project', checked: true },
 				],
 				isQuickChat: false,
@@ -2841,7 +2841,7 @@ suite('AutomationsWorkspacePicker', () => {
 		picker.setTargetModel(model);
 
 		const staleSelection = picker.select('local/candidate');
-		await picker.select('No workspace');
+		await picker.select('Без папки');
 		await trustResult.complete(true);
 		await staleSelection;
 
@@ -2897,7 +2897,7 @@ suite('AutomationsWorkspacePicker', () => {
 
 		const staleSelection = picker.select('remote/project');
 		await connectStarted.p;
-		await picker.select('No workspace');
+		await picker.select('Без папки');
 		await finishConnect.complete();
 		await staleSelection;
 
@@ -3028,7 +3028,7 @@ suite('AutomationsWorkspacePicker', () => {
 		picker.setTargetModel(model);
 
 		const staleSelection = picker.select('Select...');
-		await picker.select('No workspace');
+		await picker.select('Без папки');
 		await browseResult.complete([browsedFolder]);
 		await staleSelection;
 
@@ -3066,8 +3066,8 @@ suite('AutomationsWorkspacePicker', () => {
 
 		assert.deepStrictEqual(rows.map(row => row.sheetItem), [{
 			id: 'item:0',
-			label: 'No workspace',
-			description: 'Run without a backing workspace',
+			label: 'Без папки',
+			description: 'Запуск без рабочей области',
 			icon: Codicon.commentDiscussion,
 			checked: true,
 			disabled: undefined,
@@ -3087,7 +3087,7 @@ suite('AutomationsWorkspacePicker', () => {
 			[
 				{
 					kind: ActionListItemKind.Action,
-					label: 'No workspace',
+					label: 'Без папки',
 					group: { title: '', icon: Codicon.commentDiscussion },
 					item: { run: () => { } },
 				},

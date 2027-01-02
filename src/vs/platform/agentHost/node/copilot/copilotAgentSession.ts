@@ -4703,7 +4703,9 @@ export class CopilotAgentSession extends Disposable {
 
 	private async _handlePreToolUse(input: PreToolUseHookInput): Promise<PreToolUseHookOutput> {
 		try {
-			if (this._automationTurn && !isAutomationBackgroundToolAllowed(input.toolName, !!this._workingDirectory)) {
+			// Autopilot uses this built-in signal to finish the run. Blocking it
+			// makes the SDK keep requesting another turn after a successful reply.
+			if (this._automationTurn && !isTaskCompleteTool(input.toolName) && !isAutomationBackgroundToolAllowed(input.toolName, !!this._workingDirectory)) {
 				this._logService.warn(`[Copilot:${this.sessionId}] Denying automation background tool: ${input.toolName}`);
 				return {
 					permissionDecision: 'deny',

@@ -23,7 +23,7 @@ suite('createEditAddingLinksForUriList', () => {
 		const result = createInsertUriListEdit(
 			new InMemoryDocument(vscode.Uri.file('test.md'), 'hello world!'), [new vscode.Range(0, 0, 0, 12)], UriList.from('https://www.microsoft.com/'));
 		// need to check the actual result -> snippet value
-		assert.strictEqual(result?.label, 'Insert Markdown Link');
+		assert.strictEqual(result?.label, vscode.l10n.t('Insert Markdown Link'));
 	});
 
 	suite('validateLink', () => {

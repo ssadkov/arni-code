@@ -506,7 +506,7 @@ suite('mapSessionEvents — history replay', () => {
 			{
 				type: ToolResultContentType.Terminal,
 				resource: 'agenthost-terminal://shell/test-session/tc-1',
-				title: 'Run Shell Command',
+				title: 'Команда в терминале',
 				isPty: false,
 				result: { exitCode: 0, preview: 'hi\n' },
 			},
@@ -575,7 +575,7 @@ suite('mapSessionEvents — history replay', () => {
 		assert.deepStrictEqual(part.toolCall.content?.find(content => content.type === ToolResultContentType.Terminal), {
 			type: ToolResultContentType.Terminal,
 			resource: 'agenthost-terminal://shell/test-session/tc-1',
-			title: 'Run Shell Command',
+			title: 'Команда в терминале',
 			isPty: false,
 			result: { exitCode: 127 },
 		});
@@ -1302,7 +1302,7 @@ suite('appendSdkToolResultContent', () => {
 
 		const result = appendSdkToolResultContent(content, [
 			{ type: 'shell_exit', shellId: '0', exitCode: 2, outputPreview: 'boom\n', outputTruncated: false },
-		], { session: AgentSession.uri('copilot', 'test-session'), toolCallId: 'tc-1', title: 'Run Shell Command' });
+		], { session: AgentSession.uri('copilot', 'test-session'), toolCallId: 'tc-1', title: 'Команда в терминале' });
 
 		assert.deepStrictEqual(result, { shellId: '0', result: { exitCode: 2, preview: 'boom\n', truncated: false } });
 		assert.deepStrictEqual(content, [
@@ -1320,7 +1320,7 @@ suite('appendSdkToolResultContent', () => {
 
 		const result = appendSdkToolResultContent(content, [
 			{ type: 'shell_exit', shellId: '0', exitCode: 7, outputPreview: null, outputTruncated: false },
-		], { session: AgentSession.uri('copilot', 'test-session'), toolCallId: 'tc-1', title: 'Run Shell Command' });
+		], { session: AgentSession.uri('copilot', 'test-session'), toolCallId: 'tc-1', title: 'Команда в терминале' });
 
 		assert.deepStrictEqual({ result, content }, {
 			result: { shellId: '0', result: { exitCode: 7, truncated: false } },
@@ -1328,7 +1328,7 @@ suite('appendSdkToolResultContent', () => {
 				{
 					type: ToolResultContentType.Terminal,
 					resource: 'agenthost-terminal://shell/test-session/tc-1',
-					title: 'Run Shell Command',
+					title: 'Команда в терминале',
 					isPty: false,
 					result: { exitCode: 7, truncated: false },
 				},

@@ -3,9 +3,21 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { Application, ApplicationOptions, Logger, Quality } from '../../../../automation';
 import { createApp, timeout, installDiagnosticsHandler, installAppAfterHandler, getRandomUserDataDir, suiteLogsPath, suiteCrashPath } from '../../utils';
+
+// These restart tests need an editor visible on first launch. Arni starts
+// with maximized chat, which also routes Ctrl+N to a new chat session.
+async function startWithEditors(app: Application): Promise<void> {
+	if (app.userDataPath) {
+		const dir = join(app.userDataPath, 'User');
+		mkdirSync(dir, { recursive: true });
+		writeFileSync(join(dir, 'settings.json'), JSON.stringify({ 'workbench.secondarySideBar.defaultVisibility': 'visibleInWorkspace' }), { flag: 'wx' });
+	}
+	await app.start();
+}
 
 export function setup(ensureStableCode: () => { stableCodePath: string | undefined; stableCodeVersion: { major: number; minor: number; patch: number } | undefined }, logger: Logger) {
 	describe('Data Loss (insiders -> insiders)', function () {
@@ -25,7 +37,7 @@ export function setup(ensureStableCode: () => { stableCodePath: string | undefin
 				logsPath: suiteLogsPath(this.defaultOptions, 'test_verifies_opened_editors_are_restored'),
 				crashesPath: suiteCrashPath(this.defaultOptions, 'test_verifies_opened_editors_are_restored')
 			});
-			await app.start();
+			await startWithEditors(app);
 
 
 			// Open 3 editors
@@ -52,7 +64,7 @@ export function setup(ensureStableCode: () => { stableCodePath: string | undefin
 				logsPath: suiteLogsPath(this.defaultOptions, 'test_verifies_editors_can_save_and_restore'),
 				crashesPath: suiteCrashPath(this.defaultOptions, 'test_verifies_editors_can_save_and_restore')
 			});
-			await app.start();
+			await startWithEditors(app);
 
 			const textToType = 'Hello, Code';
 
@@ -93,7 +105,7 @@ export function setup(ensureStableCode: () => { stableCodePath: string | undefin
 				logsPath: suiteLogsPath(this.defaultOptions, title),
 				crashesPath: suiteCrashPath(this.defaultOptions, title)
 			});
-			await app.start();
+			await startWithEditors(app);
 
 			if (autoSave) {
 				await app.workbench.settingsEditor.addUserSetting('files.autoSave', '"afterDelay"');
