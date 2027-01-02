@@ -141,8 +141,15 @@ suite('LayoutController (desktop)', () => {
 		assert.ok(!harness.openedViews.includes(CHANGES_VIEW_ID), 'should not auto-open the Changes view');
 	});
 
-	test('[D3b] shows files view for untitled session', () => {
+	test('[D3b] starts with a chat-only view until the user opens the side pane', () => {
 		createController();
+		harness.activeSessionObs.set(makeSession(URI.parse('session:1'), { status: SessionStatus.Untitled }), undefined);
+		assert.ok(harness.setPartHiddenCalls.some(c => c.part === Parts.AUXILIARYBAR_PART && c.hidden));
+		assert.ok(!harness.openedViewContainers.includes(SESSIONS_FILES_CONTAINER_ID));
+	});
+
+	test('[D3b] shows files for an untitled session when the user enabled the pane', () => {
+		createController({ newSessionViewState: { auxiliaryBarVisible: true } });
 		const session = makeSession(URI.parse('session:1'), { status: SessionStatus.Untitled });
 		harness.activeSessionObs.set(session, undefined);
 
@@ -150,7 +157,7 @@ suite('LayoutController (desktop)', () => {
 	});
 
 	test('[D3d] defaults to Files while the session has no changes', () => {
-		createController();
+		createController({ newSessionViewState: { auxiliaryBarVisible: true } });
 		const session = makeSession(URI.parse('session:1'), { status: SessionStatus.Untitled });
 		harness.activeSessionObs.set(session, undefined);
 
@@ -164,7 +171,7 @@ suite('LayoutController (desktop)', () => {
 	});
 
 	test('[D3d] defaults to Changes once one of the session chats has a change', () => {
-		createController();
+		createController({ newSessionViewState: { auxiliaryBarVisible: true } });
 		const session = makeSession(URI.parse('session:1'), {
 			status: SessionStatus.Untitled,
 			changes: [makeChange('/file.ts')],
@@ -200,7 +207,7 @@ suite('LayoutController (desktop)', () => {
 	});
 
 	test('[D3d] does not force-open Files when the Files pane is hidden', () => {
-		createController();
+		createController({ newSessionViewState: { auxiliaryBarVisible: true } });
 		// User has hidden / unpinned the Files pane.
 		harness.pinnedAuxiliaryBarContainerIds = [CHANGES_VIEW_CONTAINER_ID];
 		const session = makeSession(URI.parse('session:1'), { status: SessionStatus.Untitled });
@@ -913,7 +920,7 @@ suite('LayoutController (desktop)', () => {
 	});
 
 	test('[D4] keeps the open side pane on its current view when a new session is submitted', () => {
-		const controller = createController();
+		const controller = createController({ newSessionViewState: { auxiliaryBarVisible: true } });
 		const session = makeSession(URI.parse('session:1'), { status: SessionStatus.Untitled, isCreated: false });
 		harness.activeSessionObs.set(session, undefined);
 
@@ -1075,7 +1082,7 @@ suite('LayoutController (desktop)', () => {
 	});
 
 	test('[D4] remembers Files when the user chooses it after the session is submitted', () => {
-		createController();
+		createController({ newSessionViewState: { auxiliaryBarVisible: true } });
 		const session1 = makeSession(URI.parse('session:1'), { status: SessionStatus.Untitled, isCreated: false });
 		const session2 = makeSession(URI.parse('session:2'));
 		harness.activeSessionObs.set(session1, undefined);
@@ -1101,7 +1108,7 @@ suite('LayoutController (desktop)', () => {
 	// --- [D2] Live visibility tracking (new-session shared state) ---
 
 	test('[D2] remembers hidden aux bar across new (untitled) sessions', () => {
-		createController();
+		createController({ newSessionViewState: { auxiliaryBarVisible: true } });
 		const untitled1 = makeSession(URI.parse('session:untitled1'), { status: SessionStatus.Untitled });
 		const existing = makeSession(URI.parse('session:existing'));
 		const untitled2 = makeSession(URI.parse('session:untitled2'), { status: SessionStatus.Untitled });
@@ -1166,7 +1173,7 @@ suite('LayoutController (desktop)', () => {
 		);
 	});
 
-	test('[D3b] ignores malformed persisted new-session state and does not force-hide the aux bar', () => {
+	test('[D3b] falls back to chat-only mode for malformed persisted new-session state', () => {
 		// Persisted object is missing the `auxiliaryBarVisible` boolean.
 		createController({ newSessionViewStateRaw: JSON.stringify({ foo: 'bar' }) });
 		const untitled = makeSession(URI.parse('session:untitled'), { status: SessionStatus.Untitled });
@@ -1174,12 +1181,12 @@ suite('LayoutController (desktop)', () => {
 		harness.activeSessionObs.set(untitled, undefined);
 
 		assert.ok(
-			!harness.setPartHiddenCalls.some(c => c.part === Parts.AUXILIARYBAR_PART && c.hidden === true),
-			'malformed state must not force-hide the aux bar'
+			harness.setPartHiddenCalls.some(c => c.part === Parts.AUXILIARYBAR_PART && c.hidden === true),
+			'should apply the default hidden state'
 		);
 		assert.ok(
-			harness.openedViewContainers.includes(SESSIONS_FILES_CONTAINER_ID),
-			'should fall back to the default Files view'
+			!harness.openedViewContainers.includes(SESSIONS_FILES_CONTAINER_ID),
+			'should not open Files'
 		);
 		assert.strictEqual(
 			harness.storageService.get('sessions.newSessionViewState', StorageScope.WORKSPACE),
@@ -1252,7 +1259,7 @@ suite('LayoutController (desktop)', () => {
 	// --- [D9b] Closing the whole side pane on a new (uncreated) session ---
 
 	test('[D9b] closing the whole side pane on a new session keeps it closed for the next new session', () => {
-		createController();
+		createController({ newSessionViewState: { auxiliaryBarVisible: true } });
 		const untitled1 = makeSession(URI.parse('session:untitled1'), { status: SessionStatus.Untitled });
 		const existing = makeSession(URI.parse('session:existing'));
 		const untitled2 = makeSession(URI.parse('session:untitled2'), { status: SessionStatus.Untitled });
@@ -1290,7 +1297,7 @@ suite('LayoutController (desktop)', () => {
 	});
 
 	test('[D9b] closing the whole side pane while composing a new session does not reopen it when the session re-syncs', () => {
-		createController();
+		createController({ newSessionViewState: { auxiliaryBarVisible: true } });
 		const untitled = makeSession(URI.parse('session:untitled'), { status: SessionStatus.Untitled });
 		const other = makeSession(URI.parse('session:other'), { status: SessionStatus.Untitled });
 

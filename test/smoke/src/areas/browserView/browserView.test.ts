@@ -393,6 +393,7 @@ function preseedSettings(userDataDir: string | undefined, mockServerUrl: string)
 	const settingsPath = path.join(userDataDir, 'User', 'settings.json');
 	fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
 	fs.writeFileSync(settingsPath, JSON.stringify({
+		'workbench.secondarySideBar.defaultVisibility': 'visibleInWorkspace',
 		'github.copilot.advanced.debug.overrideProxyUrl': mockServerUrl,
 		'github.copilot.advanced.debug.overrideCapiUrl': mockServerUrl,
 		'github.copilot.advanced.debug.overrideAuthType': 'token',

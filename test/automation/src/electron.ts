@@ -90,6 +90,11 @@ export async function resolveElectronConfiguration(options: LaunchOptions): Prom
 		args.unshift(root);
 	}
 
+	// Smoke tests address English command labels and untitled editors.
+	if (!extraArgs?.some(arg => arg === '--locale' || arg.startsWith('--locale='))) {
+		args.push('--locale=en');
+	}
+
 	if (extraArgs) {
 		args.push(...extraArgs);
 	}

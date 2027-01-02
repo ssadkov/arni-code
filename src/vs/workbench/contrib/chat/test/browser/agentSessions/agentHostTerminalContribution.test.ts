@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import assert from 'assert';
-import '../../../browser/chat.shared.contribution.js';
+import '../../../browser/agentSessions/agentHost/agentHostTerminalSettings.contribution.js';
 import { Registry } from '../../../../../../platform/registry/common/platform.js';
 import { Extensions as ConfigurationExtensions, IConfigurationRegistry } from '../../../../../../platform/configuration/common/configurationRegistry.js';
 import { Emitter, Event } from '../../../../../../base/common/event.js';
@@ -245,10 +245,12 @@ async function flush(): Promise<void> {
 
 // =============================================================================
 
+// Read while the test files load: other suites clear the shared configuration registry when they run.
+const registeredCustomTerminalToolDefault = Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).getConfigurationProperties()[AgentHostCustomTerminalToolEnabledSettingId]?.default;
+
 suite('AgentHostTerminalContribution', () => {
 	test('enables the UI terminal preference by default so forwarding does not disable the host default', () => {
-		const properties = Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).getConfigurationProperties();
-		assert.strictEqual(properties[AgentHostCustomTerminalToolEnabledSettingId].default, true);
+		assert.strictEqual(registeredCustomTerminalToolDefault, true);
 	});
 
 	const disposables = new DisposableStore();

@@ -929,20 +929,24 @@ export class ChatTeardownContribution extends Disposable implements IWorkbenchCo
 	}
 
 	private async maybeEnableOrDisableExtension(state: EnablementState.EnabledGlobally | EnablementState.EnabledWorkspace | EnablementState.DisabledGlobally | EnablementState.DisabledWorkspace): Promise<void> {
-		const defaultChatExtension = this.extensionsWorkbenchService.local.find(value => ExtensionIdentifier.equals(value.identifier.id, defaultChat.chatExtensionId));
-		if (!defaultChatExtension?.local) {
-			return;
-		}
-
+		// Arni ships the chat UI and Copilot's contributed commands in separate extensions.
 		const workspace = state === EnablementState.EnabledWorkspace || state === EnablementState.DisabledWorkspace;
-		const canChange = workspace
-			? this.extensionEnablementService.canChangeWorkspaceEnablement(defaultChatExtension.local)
-			: this.extensionEnablementService.canChangeEnablement(defaultChatExtension.local);
-		if (!canChange) {
+		const extensions = this.extensionsWorkbenchService.local.filter(extension => {
+			const isDefault = ExtensionIdentifier.equals(extension.identifier.id, defaultChat.chatExtensionId);
+			const isBundledCopilot = ExtensionIdentifier.equals(defaultChat.chatExtensionId, 'arnion.arni-agent')
+				&& extension.local?.isBuiltin && ExtensionIdentifier.equals(extension.identifier.id, 'github.copilot-chat');
+			if (!extension.local || (!isDefault && !isBundledCopilot)) {
+				return false;
+			}
+			return workspace
+				? this.extensionEnablementService.canChangeWorkspaceEnablement(extension.local)
+				: this.extensionEnablementService.canChangeEnablement(extension.local);
+		});
+		if (!extensions.length) {
 			return;
 		}
 
-		await this.extensionsWorkbenchService.setEnablement([defaultChatExtension], state);
+		await this.extensionsWorkbenchService.setEnablement(extensions, state);
 		await this.extensionsWorkbenchService.updateRunningExtensions(state === EnablementState.EnabledGlobally || state === EnablementState.EnabledWorkspace ? localize('restartExtensionHost.reason.enable', "Enabling AI features") : localize('restartExtensionHost.reason.disable', "Disabling AI features"));
 	}
 

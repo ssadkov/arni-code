@@ -499,9 +499,9 @@ suite('AutomationTools', () => {
 				populatedMessage: populated.toolResultMessage,
 			}, {
 				empty: { catalogueState, automations: [] },
-				emptyMessage: 'Listed 0 available automations; catalogue is incomplete',
+				emptyMessage: 'Показано доступных задач: 0; каталог неполный',
 				populated: { state: catalogueState, ids: ['automation-1'], sessionTemplate },
-				populatedMessage: 'Listed 1 available automations; catalogue is incomplete',
+				populatedMessage: 'Показано доступных задач: 1; каталог неполный',
 			});
 		});
 	}
@@ -552,8 +552,8 @@ suite('AutomationTools', () => {
 			runTokenCancelledAfterDispatch,
 			result: JSON.parse(getText(result)),
 		}, {
-			confirmationTitle: 'Run Automation?',
-			confirmationMessage: 'Run **Daily review** (`automation-1`) now? This starts a new agent session using the automation\'s configured prompt and permissions.',
+			confirmationTitle: 'Запустить задачу?',
+			confirmationMessage: 'Запустить **Daily review** (`automation-1`) сейчас? Будет создана новая сессия агента с промптом и разрешениями этой задачи.',
 			calls: [{
 				automationId: 'automation-1',
 				trigger: 'manual',
@@ -657,12 +657,12 @@ suite('AutomationTools', () => {
 			automations: automationService.automations.get(),
 			result: JSON.parse(getText(result)),
 		}, {
-			confirmationTitle: 'Delete Automation?',
-			confirmationMessage: 'Delete **Daily review** (`automation-1`)? Its saved configuration and run history will be permanently removed. Runs already in flight will continue.',
+			confirmationTitle: 'Удалить задачу?',
+			confirmationMessage: 'Удалить **Daily review** (`automation-1`)? Сохранённая конфигурация и история запусков будут удалены безвозвратно. Уже идущие запуски продолжатся.',
 			allowAutoConfirm: undefined,
 			options: [
-				{ id: 'delete', label: 'Delete', kind: ConfirmationOptionKind.Approve },
-				{ id: 'cancel', label: 'Cancel', kind: ConfirmationOptionKind.Deny },
+				{ id: 'delete', label: 'Удалить', kind: ConfirmationOptionKind.Approve },
+				{ id: 'cancel', label: 'Отмена', kind: ConfirmationOptionKind.Deny },
 			],
 			deleted: ['automation-1'],
 			automations: [],
@@ -809,13 +809,13 @@ suite('AutomationTools', () => {
 			},
 		}, {
 			create: {
-				title: 'Create Automation?',
-				message: 'Create the automation **Morning review**?',
+				title: 'Создать задачу?',
+				message: 'Создать задачу **Morning review**?',
 				toolSpecificData: undefined,
 			},
 			update: {
-				title: 'Update Automation?',
-				message: 'Apply the proposed changes to **Daily review** (`automation-1`)?',
+				title: 'Обновить задачу?',
+				message: 'Применить предложенные изменения к **Daily review** (`automation-1`)?',
 				expectedId: existing.id,
 			},
 		});
@@ -850,7 +850,7 @@ suite('AutomationTools', () => {
 			created: [{
 				name: 'Morning review',
 				prompt: 'Review open pull requests',
-				schedule,
+				schedule: { ...schedule, timeZoneId: Intl.DateTimeFormat().resolvedOptions().timeZone },
 				target,
 				enabled: true,
 			}],
@@ -897,7 +897,7 @@ suite('AutomationTools', () => {
 				id: existing.id,
 				patch: {
 					name: 'Updated review',
-					schedule: { ...existing.schedule, scheduleMinute: 45 },
+					schedule: { ...existing.schedule, scheduleMinute: 45, timeZoneId: Intl.DateTimeFormat().resolvedOptions().timeZone },
 					modelId: null,
 					mode: null,
 					permissionLevel: null,

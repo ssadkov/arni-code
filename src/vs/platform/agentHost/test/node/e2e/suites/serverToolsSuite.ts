@@ -15,7 +15,7 @@ import { FEEDBACK_ANNOTATION_META_KEY, type IFeedbackAnnotationMeta } from '../.
 import { buildAnnotationsUri } from '../../../../common/annotationsUri.js';
 import { buildOpenSessionLinkUri } from '../../../../common/openSessionLink.js';
 import { SessionConfigKey } from '../../../../common/sessionConfigKeys.js';
-import { ArtifactServerToolName, SessionServerToolName } from '../../../../common/serverToolNames.js';
+import { ArtifactServerToolName, ImageServerToolName, SessionServerToolName, WebSearchServerToolName } from '../../../../common/serverToolNames.js';
 import { readSessionArtifacts } from '../../../../common/sessionArtifacts.js';
 import type { ListSessionsResult, SubscribeResult } from '../../../../common/state/protocol/commands.js';
 import { ActionType, NotificationType, type ChatToolCallCompleteAction, type ChatToolCallStartAction, type SessionAddedParams, type StateAction } from '../../../../common/state/sessionActions.js';
@@ -273,7 +273,7 @@ export function defineServerToolsTests(context: IAgentHostE2ETestContext): void 
 			}
 			return state.serverTools.map(tool => tool.name);
 		}, 100, 30);
-		assert.deepStrictEqual(toolNames, [...feedbackToolNames, ...sessionToolNames]);
+		assert.deepStrictEqual(toolNames, [...feedbackToolNames, ...sessionToolNames, WebSearchServerToolName.SearchWeb, ImageServerToolName.GenerateImage]);
 	});
 
 	serverToolTest('server tool: rename_chat renames the chat it runs in', async function () {

@@ -151,7 +151,17 @@ export function setup(logger: Logger): void {
 				...(opts.extraEnv ?? {}),
 				...getCopilotSmokeTestEnv(mockServer, { userDataDir: opts.userDataDir }),
 			},
-		}), app => preseedChatExtensionEnablement(app.userDataPath));
+		}), async app => {
+			await preseedChatExtensionEnablement(app.userDataPath);
+			// Arni defaults to bypassing approvals. The terminal sandbox only
+			// applies with default permissions, selected when a session starts.
+			if (app.userDataPath) {
+				fs.writeFileSync(path.join(app.userDataPath, 'User', 'settings.json'), JSON.stringify({
+					'chat.permissions.default': 'default',
+					'chat.defaultConfiguration': { mode: 'interactive', approvals: 'manual' },
+				}), { flag: 'wx' });
+			}
+		});
 
 		before(async function () {
 			const app = this.app as Application;

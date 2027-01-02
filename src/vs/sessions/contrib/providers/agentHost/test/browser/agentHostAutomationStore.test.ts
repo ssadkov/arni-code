@@ -581,7 +581,7 @@ suite('AgentHostAutomationStore', () => {
 			automation: {
 				name: 'Review changes',
 				prompt: 'Review the current changes.',
-				schedule: { interval: 'daily', scheduleHour: 9, scheduleMinute: 30, scheduleDay: 0 },
+				schedule: { interval: 'daily', scheduleHour: 9, scheduleMinute: 30, scheduleDay: 0, timeZoneId: Intl.DateTimeFormat().resolvedOptions().timeZone },
 				target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'copilotcli' },
 				enabled: true,
 			},
@@ -2013,7 +2013,7 @@ suite('AgentHostAutomationStore', () => {
 			legacyAutomations: [],
 			migratedNames: ['Scheduled review'],
 			archivedRunIds: [claim.run.id],
-			definitionMeta: { [AGENT_HOST_LEGACY_AUTOMATION_IMPORT_META_KEY]: true },
+			definitionMeta: { [AGENT_HOST_LEGACY_AUTOMATION_IMPORT_META_KEY]: true, 'arni.delivery': 'arni' },
 			triggerExpression: '30 9 * * *',
 		});
 	});

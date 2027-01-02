@@ -480,7 +480,7 @@ export class OpenAIEndpoint extends ChatEndpoint {
 				return { type: ChatFetchResponseType.Canceled, reason: 'cancelled', requestId: response.requestId, serverRequestId: response.serverRequestId };
 			}
 			const delayMs = delays[attempt];
-			this.logService.warn(`[BYOK] Transient ${response.type} from ${this.model} (${response.reason}). Retry ${attempt + 1}/${delays.length} after ${delayMs}ms.`);
+			this.logService.warn(`[BYOK] Transient ${response.type} from ${this.model} (${'reason' in response ? response.reason : response.type}). Retry ${attempt + 1}/${delays.length} after ${delayMs}ms.`);
 			if (delayMs > 0) {
 				try {
 					await timeout(delayMs, token);
