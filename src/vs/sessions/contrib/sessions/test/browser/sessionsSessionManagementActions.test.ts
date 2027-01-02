@@ -15,10 +15,12 @@ import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/tes
 import { CommandsRegistry } from '../../../../../platform/commands/common/commands.js';
 import { ContextKeyValue, IContext } from '../../../../../platform/contextkey/common/contextkey.js';
 import { InputFocusedContext } from '../../../../../platform/contextkey/common/contextkeys.js';
+import { IConfirmation, IConfirmationResult, IDialogService } from '../../../../../platform/dialogs/common/dialogs.js';
 import { TestInstantiationService } from '../../../../../platform/instantiation/test/common/instantiationServiceMock.js';
 import { KeybindingsRegistry, KeybindingWeight } from '../../../../../platform/keybinding/common/keybindingsRegistry.js';
 import { RawWorkbenchListFocusContextKey } from '../../../../../platform/list/browser/listService.js';
 import { IQuickInputService } from '../../../../../platform/quickinput/common/quickInput.js';
+import { InMemoryStorageService, IStorageService } from '../../../../../platform/storage/common/storage.js';
 import { IUriIdentityService } from '../../../../../platform/uriIdentity/common/uriIdentity.js';
 import { FocusedViewContext, IsSessionsWindowContext } from '../../../../../workbench/common/contextkeys.js';
 import { IView } from '../../../../../workbench/common/views.js';
@@ -141,6 +143,8 @@ suite('Sessions - Session management actions', () => {
 	function createActionHarness(focusedSessions: readonly ISession[] | undefined, activeSession: IActiveSession | undefined, focusedChat?: ISessionChatItem, focusedGroupChat?: IChat) {
 		const instantiationService = disposables.add(new TestInstantiationService());
 		const managementService = new TestSessionsManagementService([]);
+		const confirmations: IConfirmation[] = [];
+		const confirmResults: IConfirmationResult[] = [];
 		const sessionsControl = upcastPartial<SessionsList>({
 			getFocusedSessions: () => focusedSessions,
 			getFocusedChatItem: () => focusedChat,
@@ -160,13 +164,49 @@ suite('Sessions - Session management actions', () => {
 			}
 		}());
 		instantiationService.stub(ISessionsManagementService, managementService);
+		instantiationService.stub(IStorageService, disposables.add(new InMemoryStorageService()));
+		instantiationService.stub(IDialogService, upcastPartial<IDialogService>({
+			confirm: async confirmation => {
+				confirmations.push(confirmation);
+				return confirmResults.shift() ?? { confirmed: true };
+			},
+		}));
 		instantiationService.stub(IUriIdentityService, upcastPartial<IUriIdentityService>({ extUri }));
 		instantiationService.stub(IQuickInputService, upcastPartial<IQuickInputService>({
 			input: async () => 'Renamed',
 		}));
 
-		return { instantiationService, managementService };
+		return { instantiationService, managementService, confirmations, confirmResults };
 	}
+
+	test('asks for confirmation before archiving until the user opts out', async () => {
+		const first = createTestSession('First').session;
+		const second = createTestSession('Second').session;
+		const archived = createTestSession('Already archived', { isArchived: true }).session;
+		const { instantiationService, managementService, confirmations, confirmResults } = createActionHarness(undefined, undefined);
+		const archive = async (context: ISession | ISession[]) => {
+			await instantiationService.invokeFunction(accessor => new ArchiveSessionAction().run(accessor, context));
+			return { prompts: confirmations.length, archived: managementService.archived.length };
+		};
+
+		confirmResults.push({ confirmed: false, checkboxChecked: true }, { confirmed: true }, { confirmed: true, checkboxChecked: true });
+
+		assert.deepStrictEqual({
+			alreadyArchived: await archive(archived),
+			cancelled: await archive(first),
+			confirmed: await archive(first),
+			optedOut: await archive([first, second]),
+			afterOptOut: await archive(second),
+			messages: confirmations.map(confirmation => confirmation.message),
+		}, {
+			alreadyArchived: { prompts: 0, archived: 0 },
+			cancelled: { prompts: 1, archived: 0 },
+			confirmed: { prompts: 2, archived: 1 },
+			optedOut: { prompts: 3, archived: 3 },
+			afterOptOut: { prompts: 3, archived: 4 },
+			messages: ['Archive chat "First"?', 'Archive chat "First"?', 'Archive selected chats (2)?'],
+		});
+	});
 
 	test('routes session and chat rename commands to their focused targets', async () => {
 		const listSession = createTestSession('List').session;

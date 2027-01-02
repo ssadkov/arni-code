@@ -2098,8 +2098,8 @@ suite('AutomationsCardsWidget', () => {
 		});
 	});
 
-	test('archives a run session without opening it and hides the action', async () => {
-		const { automationService, sessionsManagementService, sessionsService, widget } = setup();
+	test('archives a run session after confirmation without opening it and hides the action', async () => {
+		const { automationService, dialogService, sessionsManagementService, sessionsService, widget } = setup();
 		automationService.setAutomations([automation()]);
 		automationService.setRuns([run()]);
 		await waitForSessionActions();
@@ -2108,12 +2108,22 @@ suite('AutomationsCardsWidget', () => {
 		assert.ok(archiveButton);
 		archiveButton.click();
 		await waitForSessionActions();
+		const archivedAfterCancel = sessionsManagementService.archived.length;
+
+		dialogService.confirmResult = { confirmed: true };
+		getSessionAction(widget, 'Archive')?.click();
+		await waitForSessionActions();
+		await waitForSessionActions(); // the toolbar refreshes with a delay after the action completes
 
 		assert.deepStrictEqual({
+			confirmations: dialogService.confirmations.length,
+			archivedAfterCancel,
 			archived: sessionsManagementService.archived.map(session => session.sessionId),
 			openCalls: sessionsService.openCalls,
 			archiveButtonVisible: !!getSessionAction(widget, 'Archive'),
 		}, {
+			confirmations: 2,
+			archivedAfterCancel: 0,
 			archived: ['test/session-1'],
 			openCalls: 0,
 			archiveButtonVisible: false,
