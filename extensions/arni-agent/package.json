@@ -66,6 +66,7 @@
                                                                                        "description":  "The AI provider to use."
                                                                                    },
                                                                  "arni.apiBaseUrl":  {
+                                                                                         "scope": "application",
                                                                                          "type":  "string",
                                                                                          "default":  "https://openrouter.ai/api/v1",
                                                                                          "description":  "Custom API Base URL. Leave empty to use provider default."
@@ -96,6 +97,7 @@
                                                                                            "description":  "Custom system prompt."
                                                                                        },
                                                                  "arni.backendUrl":  {
+                                                                                         "scope": "application",
                                                                                          "description":  "URL of the Arni Backend Proxy",
                                                                                          "default":  "https://api.arnion.ru",
                                                                                          "type":  "string"

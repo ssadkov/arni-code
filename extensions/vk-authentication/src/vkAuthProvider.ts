@@ -64,7 +64,7 @@ export class VkAuthenticationProvider implements vscode.AuthenticationProvider, 
         } catch (err: any) {
             throw new Error(
                 preferredPort === DEFAULT_PORT
-                    ? 'Не удалось занять порт 443. VK ID для локальной проверки ждёт https://localhost. Закройте программу на порту 443 или запустите ArniCode от имени администратора.'
+                    ? 'Не удалось занять порт 443. VK ID для локальной проверки ждёт https://localhost. Закройте программу, которая занимает порт 443, и повторите вход, или войдите через Яндекс.'
                     : `Не удалось запустить локальный сервер авторизации: ${err.message}`
             );
         }

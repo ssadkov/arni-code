@@ -72,7 +72,7 @@ import type { IUnsandboxedCommandConfirmationRequest, ShellManager } from './cop
 import { NonPtyShellTerminalStreams } from './copilotNonPtyShellTerminals.js';
 import { buildSandboxConfigForSdk, type SandboxConfig } from './sandboxConfigForSdk.js';
 import type { IAgentServerToolHost } from '../../common/agentServerTools.js';
-import { AUTOMATION_BACKGROUND_TOOL_DENIED_MESSAGE, isAutomationBackgroundToolAllowed } from '../../common/automationBackgroundTools.js';
+import { AUTOMATION_BACKGROUND_PAGE_DENIED_MESSAGE, AutomationBackgroundPages, AUTOMATION_BACKGROUND_TOOL_DENIED_MESSAGE, isAutomationBackgroundToolAllowed } from '../../common/automationBackgroundTools.js';
 import { AGENT_MERGE_GITHUB_TOOL_RESTRICTION, getAgentMergeGitHubToolRestriction, isCopilotMcpToolName } from '../shared/agentMergeToolRestrictions.js';
 import { GITHUB_MCP_SERVER_NAME } from '../shared/githubMcpServer.js';
 import { getEditFilePaths, getInvocationMessage, getPastTenseMessage, getPermissionDisplay, getShellIntention, getShellLanguage, getStreamingInvocationMessage, getSubagentMetadata, getTaskCompleteMarkdown, getToolDisplayName, getToolInputString, getToolKind, isAgentCoordinationTool, isCopilotSdkToolOutputFile, isEditTool, isHiddenTool, isShellTool, isTaskCompleteTool, parseCopilotStreamingToolInput, synthesizeSkillToolCall, tryStringify } from './copilotToolDisplay.js';
@@ -889,6 +889,7 @@ export class CopilotAgentSession extends Disposable {
 	private _dropLateRootTurnEvents = false;
 	private _agentMergeTurn = false;
 	private _automationTurn = false;
+	private readonly _automationPages = new AutomationBackgroundPages();
 	private readonly _mcpServerNames: ReadonlySet<string>;
 	/** Monotonic 0-based ordinal assigned to each turn as it starts, for numeric `turnIndex` telemetry parity. */
 	private _nextTurnOrdinal = 0;
@@ -2552,6 +2553,9 @@ export class CopilotAgentSession extends Disposable {
 		this._resetAbortToken();
 		this._agentMergeTurn = agentMergeTurn;
 		this._automationTurn = automationTurn;
+		if (automationTurn) {
+			this._automationPages.addTask(prompt);
+		}
 		if (turnId && this._currentTurn.value?.id !== turnId) {
 			// Establish the `pending` turn for this message. Callers normally
 			// call `resetTurnState` just before `send()`; this covers the
@@ -4709,6 +4713,14 @@ export class CopilotAgentSession extends Disposable {
 					additionalContext: AUTOMATION_BACKGROUND_TOOL_DENIED_MESSAGE,
 				};
 			}
+			if (this._automationTurn && !this._automationPages.isAllowed(input.toolName, input.toolArgs)) {
+				this._logService.warn(`[Copilot:${this.sessionId}] Denying an automation page that is not from the task or search`);
+				return {
+					permissionDecision: 'deny',
+					permissionDecisionReason: AUTOMATION_BACKGROUND_PAGE_DENIED_MESSAGE,
+					additionalContext: AUTOMATION_BACKGROUND_PAGE_DENIED_MESSAGE,
+				};
+			}
 			const restriction = this._agentMergeTurn
 				? getAgentMergeGitHubToolRestriction(input.toolName, input.toolArgs)
 				?? (isCopilotMcpToolName(input.toolName, this._mcpServerNames) ? AGENT_MERGE_GITHUB_TOOL_RESTRICTION : undefined)
@@ -4734,6 +4746,9 @@ export class CopilotAgentSession extends Disposable {
 
 	private async _handlePostToolUse(input: PostToolUseHookInput): Promise<void> {
 		try {
+			if (this._automationTurn) {
+				this._automationPages.addResult(input.toolName, input.toolResult);
+			}
 			if (isEditTool(input.toolName, getToolCommand(input))) {
 				const filePaths = this._getEditFilePaths(input.toolArgs);
 				await Promise.all(filePaths.map(p => this._editTracker.completeEdit(p)));

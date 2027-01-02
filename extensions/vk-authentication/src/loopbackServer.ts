@@ -19,7 +19,7 @@ export class LoopbackServer {
         return new Promise((resolve, reject) => {
             const server = https.createServer(tls);
             server.once('error', reject);
-            server.listen(port, () => {
+            server.listen(port, '127.0.0.1', () => {
                 const addr = server.address();
                 if (addr && typeof addr === 'object') {
                     this.server = server;
@@ -57,16 +57,16 @@ export class LoopbackServer {
                 const error = reqUrl.searchParams.get('error') || '';
                 const errorDesc = reqUrl.searchParams.get('error_description') || error;
 
+                if (state !== expectedState) {
+                    this.sendErrorResponse(res, 'Неверный параметр безопасности state');
+                    return;
+                }
+
                 if (error) {
                     clearTimeout(timeout);
                     this.sendErrorResponse(res, errorDesc);
                     setTimeout(() => this.stop(), 500);
                     reject(new Error(`Ошибка авторизации VK: ${errorDesc}`));
-                    return;
-                }
-
-                if (state !== expectedState) {
-                    this.sendErrorResponse(res, 'Неверный параметр безопасности state');
                     return;
                 }
 

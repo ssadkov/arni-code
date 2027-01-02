@@ -55,16 +55,16 @@ export class LoopbackServer {
                 const error = query.error as string;
                 const errorDesc = (query.error_description as string) || error;
 
+                if (state !== expectedState) {
+                    this.sendErrorResponse(res, 'Неверный параметр безопасности state (CSRF verification failed)');
+                    return;
+                }
+
                 if (error) {
                     clearTimeout(timeout);
                     this.sendErrorResponse(res, errorDesc);
                     setTimeout(() => this.stop(), 500);
                     reject(new Error(`Ошибка авторизации Яндекс: ${errorDesc}`));
-                    return;
-                }
-
-                if (state !== expectedState) {
-                    this.sendErrorResponse(res, 'Неверный параметр безопасности state (CSRF verification failed)');
                     return;
                 }
 
@@ -175,7 +175,7 @@ export class LoopbackServer {
   <div class="card">
     <div class="icon">❌</div>
     <h1>Ошибка авторизации</h1>
-    <p>${message}</p>
+    <p>${escapeHtml(message)}</p>
   </div>
 </body>
 </html>`;
@@ -197,4 +197,9 @@ export class LoopbackServer {
             this.server = undefined;
         }
     }
+}
+
+/** The message comes from the address bar, so any page could put markup into it. */
+function escapeHtml(value: string): string {
+    return String(value ?? '').replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
 }

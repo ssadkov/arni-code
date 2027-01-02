@@ -38,11 +38,13 @@
             "title": "Google Authentication",
             "properties": {
                 "google.clientId": {
+                    "scope": "application",
                     "type": "string",
                     "default": "",
                     "description": "Overrides the Google OAuth client id (Desktop app type) baked into the build."
                 },
                 "google.clientSecret": {
+                    "scope": "application",
                     "type": "string",
                     "default": "",
                     "description": "Overrides the Google OAuth client secret. Google issues one to Desktop app clients; it is not treated as confidential."

@@ -37,8 +37,9 @@ on:
         default: ''
         type: string
 
+# The build runs code from hundreds of npm packages, so only the separate publish job may write releases.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-windows:
@@ -55,7 +56,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Read .nvmrc
         id: nvmrc
@@ -68,12 +69,12 @@ jobs:
           fi
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ steps.nvmrc.outputs.node_version }}
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.x'
 
@@ -174,7 +175,7 @@ jobs:
           $extensionDir = "extensions\arni-agent"
           if (Test-Path $extensionDir) {
             Push-Location $extensionDir
-            npm install
+            npm ci
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             if (Test-Path "esbuild.js") {
               node esbuild.js --production
@@ -192,7 +193,7 @@ jobs:
           $yandexDir = "extensions\yandex-authentication"
           if (Test-Path $yandexDir) {
             Push-Location $yandexDir
-            npm install
+            npm ci
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             if (Test-Path "esbuild.js") {
               node esbuild.js --production
@@ -210,7 +211,7 @@ jobs:
           $vkDir = "extensions\vk-authentication"
           if (Test-Path $vkDir) {
             Push-Location $vkDir
-            npm install
+            npm ci
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             if (Test-Path "esbuild.js") {
               node esbuild.js --production
@@ -230,7 +231,7 @@ jobs:
           $googleDir = "extensions\google-authentication"
           if (Test-Path $googleDir) {
             Push-Location $googleDir
-            npm install
+            npm ci
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             if (Test-Path "esbuild.js") {
               node esbuild.js --production
@@ -335,7 +336,7 @@ jobs:
 
       - name: Upload installer
         if: env.BUILD_INSTALLER == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ArniCodeSetup-x64
           path: artifacts/windows/*Setup*.exe
@@ -343,21 +344,38 @@ jobs:
 
       - name: Upload portable archive
         if: env.BUILD_ARCHIVE == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ArniCode-win32-x64
           path: artifacts/windows/*.zip
           if-no-files-found: error
 
       - name: Upload all build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ArniCode-build-output
           path: artifacts/windows/
           if-no-files-found: error
 
+  publish-release:
+    name: Publish GitHub Release
+    needs: build-windows
+    if: github.event_name == 'push' || inputs.publish_release
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      PRERELEASE: ${{ github.event_name != 'push' && inputs.prerelease }}
+      DRAFT: ${{ github.event_name != 'push' && inputs.draft }}
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ArniCode-build-output
+          path: artifacts/windows
+
       - name: Publish GitHub Release
-        if: env.PUBLISH_RELEASE == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
