@@ -13,22 +13,40 @@ export interface IArniBudgetError {
 	readonly resetsAt?: Date;
 }
 
-/** Find an Arni budget refusal in the JSON that the transport appends to "Rate limit exceeded". */
-export function parseArniBudgetError(message: string): IArniBudgetError | undefined {
+interface IArniErrorDetails {
+	readonly code?: unknown;
+	readonly message?: unknown;
+	readonly resetsAt?: unknown;
+}
+
+/** Read the JSON error that the transport appends to "Rate limit exceeded". */
+function parseErrorDetails(message: string): IArniErrorDetails | undefined {
 	const start = message.indexOf('{');
 	if (start === -1) {
 		return undefined;
 	}
-	let body: { code?: unknown; resetsAt?: unknown; error?: { code?: unknown; resetsAt?: unknown } };
 	try {
-		body = JSON.parse(message.slice(start));
+		const body: IArniErrorDetails & { error?: IArniErrorDetails } = JSON.parse(message.slice(start));
+		return body.error ?? body;
 	} catch {
 		return undefined;
 	}
-	const details = body.error ?? body;
-	if (details.code !== 'five_hour_limit' && details.code !== 'weekly_limit' && details.code !== 'insufficient_budget') {
+}
+
+/** Find an Arni budget refusal in the JSON that the transport appends to "Rate limit exceeded". */
+export function parseArniBudgetError(message: string): IArniBudgetError | undefined {
+	const details = parseErrorDetails(message);
+	if (details?.code !== 'five_hour_limit' && details?.code !== 'weekly_limit' && details?.code !== 'insufficient_budget') {
 		return undefined;
 	}
 	const resetsAt = typeof details.resetsAt === 'string' ? new Date(details.resetsAt) : undefined;
 	return { code: details.code, resetsAt: resetsAt && !isNaN(resetsAt.getTime()) ? resetsAt : undefined };
+}
+
+const freeModelErrorCodes: ReadonlySet<unknown> = new Set(['free_daily_limit', 'free_models_overloaded', 'free-models-per-day']);
+
+/** The backend's own text for a refused free model, without the transport prefix and the JSON around it. */
+export function parseArniFreeModelMessage(message: string): string | undefined {
+	const details = parseErrorDetails(message);
+	return freeModelErrorCodes.has(details?.code) && typeof details?.message === 'string' && details.message ? details.message : undefined;
 }

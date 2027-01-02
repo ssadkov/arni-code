@@ -24,7 +24,7 @@ import { CancellationToken, LanguageModelChatMessage, LanguageModelChatMessage2,
 import { byokKnownModelsToAPIInfoWithEffort } from './byokModelInfo';
 import { DisposableStore } from '../../../util/vs/base/common/lifecycle';
 import { ArniImageTool } from './arniImageTool';
-import { IArniBudgetError, isNonRetryableBYOKError, parseArniBudgetError } from '../common/byokErrorPolicy';
+import { IArniBudgetError, isNonRetryableBYOKError, parseArniBudgetError, parseArniFreeModelMessage } from '../common/byokErrorPolicy';
 import { ARNI_EXCHANGE_WEB_SEARCH_SESSION_COMMAND, exchangeArniWebSearchSession } from './arniWebSearchSession';
 
 interface ArniBudgetWindow {
@@ -572,7 +572,7 @@ export class OpenRouterLMProvider extends AbstractOpenAICompatibleLMProvider {
 			return new Error(ARNI_USER_ERROR_PREFIX + vscode.l10n.t('Эта модель будет доступна в тарифе Pro. Выберите бесплатную модель.'));
 		}
 		if (error.name === 'ChatRateLimited' && error.message) {
-			return new Error(ARNI_USER_ERROR_PREFIX + error.message);
+			return new Error(ARNI_USER_ERROR_PREFIX + (parseArniFreeModelMessage(error.message) ?? error.message));
 		}
 		return error;
 	}
