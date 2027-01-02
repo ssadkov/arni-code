@@ -54,6 +54,16 @@ export class CreateAndRunTaskTool implements IToolImpl {
 			return { content: [{ kind: 'text', value: `No invocation context` }], toolResultMessage: `No invocation context` };
 		}
 
+		// A task with this label would be run instead of the command the user has just confirmed.
+		const sameLabel = (await this._tasksService.tasks())?.find(t => t._label === args.task.label)
+			?? (await this._tasksService.getActiveTasks()).find(t => t._label === args.task.label);
+		if (sameLabel) {
+			return {
+				content: [{ kind: 'text', value: `Task ${args.task.label} already exists. Nothing was created or run. Use another label, or run the existing task with the run task tool.` }],
+				toolResultMessage: new MarkdownString(localize('taskExists', 'Task `{0}` already exists.', args.task.label))
+			};
+		}
+
 		const tasksJsonUri = URI.file(args.workspaceFolder).with({ path: `${args.workspaceFolder}/.vscode/tasks.json` });
 		const exists = await this._fileService.exists(tasksJsonUri);
 
@@ -174,24 +184,6 @@ export class CreateAndRunTaskTool implements IToolImpl {
 	async prepareToolInvocation(context: IToolInvocationPreparationContext, token: CancellationToken): Promise<IPreparedToolInvocation | undefined> {
 		const args = context.parameters as ICreateAndRunTaskToolInput;
 		const task = args.task;
-
-		const allTasks = await this._tasksService.tasks();
-		if (allTasks?.find(t => t._label === task.label)) {
-			return {
-				invocationMessage: new MarkdownString(localize('taskExists', 'Task \`{0}\` already exists.', task.label)),
-				pastTenseMessage: new MarkdownString(localize('taskExistsPast', 'Task \`{0}\` already exists.', task.label)),
-				confirmationMessages: undefined
-			};
-		}
-
-		const activeTasks = await this._tasksService.getActiveTasks();
-		if (activeTasks.find(t => t._label === task.label)) {
-			return {
-				invocationMessage: new MarkdownString(localize('alreadyRunning', 'Task \`{0}\` is already running.', task.label)),
-				pastTenseMessage: new MarkdownString(localize('alreadyRunning', 'Task \`{0}\` is already running.', task.label)),
-				confirmationMessages: undefined
-			};
-		}
 
 		return {
 			invocationMessage: new MarkdownString(localize('createdTask', 'Created task \`{0}\`', task.label)),

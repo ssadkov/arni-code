@@ -38,11 +38,13 @@
                                               "title":  "Yandex Authentication",
                                               "properties":  {
                                                                  "yandex.clientId":  {
+                                                                                         "scope": "application",
                                                                                          "type":  "string",
                                                                                          "default":  "5255b6b242694d51b97d71483148321f",
                                                                                          "description":  "Yandex OAuth Client ID. Register at https://oauth.yandex.ru/"
                                                                                      },
                                                                  "yandex.clientSecret":  {
+                                                                                             "scope": "application",
                                                                                              "type":  "string",
                                                                                              "default":  "",
                                                                                              "description":  "Yandex OAuth Client Secret (optional if using PKCE)."

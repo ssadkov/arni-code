@@ -65,7 +65,8 @@ export class ChatPanelProvider implements vscode.WebviewViewProvider {
                     void this.refreshFreeSteps();
                     break;
                 case 'openUrl':
-                    if (data.value) {
+                    // Only web links: another scheme could start a program on the computer.
+                    if (typeof data.value === 'string' && /^https:\/\//i.test(data.value)) {
                         vscode.env.openExternal(vscode.Uri.parse(data.value));
                     }
                     break;

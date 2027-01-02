@@ -38,11 +38,13 @@
             "title": "VK Authentication",
             "properties": {
                 "vk.clientId": {
+                    "scope": "application",
                     "type": "string",
                     "default": "54785916",
                     "description": "VK ID app id baked into the build. The VK ID cabinet base domain is localhost and the trusted redirect URL is https://localhost."
                 },
                 "vk.redirectPort": {
+                    "scope": "application",
                     "type": "number",
                     "default": 443,
                     "description": "Loopback port. The VK ID local redirect is https://localhost, which uses port 443."

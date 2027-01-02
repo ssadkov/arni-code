@@ -57,9 +57,10 @@ on:
         default: ''
         type: string
 
+# The build runs code from hundreds of npm packages, so only the publish jobs may write releases.
 permissions:
   actions: read
-  contents: write
+  contents: read
 
 jobs:
   build-macos:
@@ -85,7 +86,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ inputs.build_ref || github.sha }}
 
@@ -124,12 +125,12 @@ jobs:
         run: echo "node_version=$(tr -d '\n\r' < .nvmrc)" >> $GITHUB_OUTPUT
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ steps.nvmrc.outputs.node_version }}
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.x'
 
@@ -187,7 +188,7 @@ jobs:
           set -e
           for dir in extensions/arni-agent extensions/yandex-authentication extensions/vk-authentication extensions/google-authentication; do
             echo "Building $dir"
-            (cd "$dir" && npm install && if [ -f esbuild.js ]; then node esbuild.js --production; fi)
+            (cd "$dir" && npm ci && if [ -f esbuild.js ]; then node esbuild.js --production; fi)
           done
 
       - name: Build Arni Code (production)
@@ -198,7 +199,7 @@ jobs:
 
       - name: Download signed app for recovery
         if: inputs.recover_signed_run != ''
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ inputs.recover_signed_run }}
@@ -278,7 +279,7 @@ jobs:
 
       - name: Preserve signed app for notarization recovery
         if: env.SIGNING_ENABLED == 'true' && !inputs.recover_signed_run
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ArniCode-signed-pending-notarization-${{ matrix.arch }}
           path: ${{ runner.temp }}/notarize.zip
@@ -427,14 +428,38 @@ jobs:
 
       - name: Upload build artifacts
         if: always() && steps.package_zip.conclusion == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ArniCode-darwin-${{ matrix.arch }}
           path: artifacts/macos/
           if-no-files-found: error
 
+      - name: Remove signing keychain
+        if: always() && env.SIGNING_ENABLED == 'true'
+        run: security delete-keychain "$RUNNER_TEMP/buildagent.keychain" || true
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: build-macos
+    if: github.event_name == 'push' || inputs.publish_release
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      SOURCE_COMMIT: ${{ inputs.build_ref || github.sha }}
+      PRERELEASE: ${{ github.event_name != 'push' && inputs.prerelease }}
+      DRAFT: ${{ github.event_name != 'push' && inputs.draft }}
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: ArniCode-darwin-*
+          path: artifacts/macos
+          merge-multiple: true
+
       - name: Publish GitHub Release
-        if: env.PUBLISH_RELEASE == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
@@ -456,19 +481,18 @@ jobs:
           # The Windows build publishes to the same tag, so whichever job comes
           # second uploads into the release the first one created.
           if gh release view "$TAG" > /dev/null 2>&1 \
-            || ! gh release create "$TAG" artifacts/macos/* --title "$TAG" --target "$(git rev-parse HEAD)" --generate-notes "${RELEASE_FLAGS[@]}"; then
+            || ! gh release create "$TAG" artifacts/macos/* --title "$TAG" --target "$SOURCE_COMMIT" --generate-notes "${RELEASE_FLAGS[@]}"; then
             gh release upload "$TAG" artifacts/macos/* --clobber
           fi
           echo "Release URL: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
-
-      - name: Remove signing keychain
-        if: always() && env.SIGNING_ENABLED == 'true'
-        run: security delete-keychain "$RUNNER_TEMP/buildagent.keychain" || true
 
   publish-ready:
     if: inputs.publish_ready_run != '' && inputs.publish_release
     name: Publish verified macOS ${{ matrix.arch }}
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -504,7 +528,7 @@ jobs:
           PY
 
       - name: Download verified final package
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ inputs.publish_ready_run }}
