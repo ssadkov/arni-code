@@ -5,8 +5,10 @@
 
 import assert from 'assert';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../../../base/test/common/utils.js';
+import { Event } from '../../../../../../../base/common/event.js';
 import { observableValue } from '../../../../../../../base/common/observable.js';
-import { workbenchInstantiationService } from '../../../../../../test/browser/workbenchTestServices.js';
+import { IMenuService, MenuItemAction } from '../../../../../../../platform/actions/common/actions.js';
+import { TestMenuService, workbenchInstantiationService } from '../../../../../../test/browser/workbenchTestServices.js';
 import { ChatContextUsageDetails, IChatContextUsageData } from '../../../../browser/widgetHosts/viewPane/chatContextUsageDetails.js';
 
 suite('ChatContextUsageDetails', () => {
@@ -26,8 +28,16 @@ suite('ChatContextUsageDetails', () => {
 		return details.domNode.querySelector('.quota-value')?.textContent;
 	}
 
-	function createDetails(initial: IChatContextUsageData | undefined) {
+	function createDetails(initial: IChatContextUsageData | undefined, actionId?: string) {
 		const instaService = workbenchInstantiationService(undefined, disposables);
+		if (actionId) {
+			const action = instaService.createInstance(MenuItemAction, { id: actionId, title: 'Action' }, undefined, undefined, undefined, undefined);
+			instaService.stub(IMenuService, new class extends TestMenuService {
+				override createMenu() {
+					return { onDidChange: Event.None, dispose: () => undefined, getActions: (): [string, MenuItemAction[]][] => [['navigation', [action]]] };
+				}
+			});
+		}
 		const observable = observableValue<IChatContextUsageData | undefined>('test', initial);
 		const details = disposables.add(instaService.createInstance(ChatContextUsageDetails, undefined, observable));
 		return { details, observable };
@@ -45,5 +55,14 @@ suite('ChatContextUsageDetails', () => {
 		// Simulate a mid-session change (e.g. after /compact) while the popover instance stays alive.
 		observable.set(data({ percentage: 15 }), undefined);
 		assert.strictEqual(tokenText(details), '15%');
+	});
+
+	test('explains compaction only next to the compact button', () => {
+		const hintDisplay = (actionId: string) => createDetails(data(), actionId).details.domNode.querySelector<HTMLElement>('.compact-hint')?.style.display;
+
+		assert.deepStrictEqual({
+			compact: hintDisplay('workbench.action.chat.compactAgentHostConversation'),
+			other: hintDisplay('other.action'),
+		}, { compact: '', other: 'none' });
 	});
 });

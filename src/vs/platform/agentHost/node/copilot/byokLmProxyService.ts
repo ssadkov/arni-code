@@ -25,7 +25,6 @@ import {
 	ResponsesTranslationError,
 } from './byokResponsesTranslation.js';
 import {
-	addByokUsage,
 	BYOK_MAX_TOOL_SEARCH_ROUNDS,
 	ByokLoadedToolsStore,
 	ByokToolCatalogStore,
@@ -300,7 +299,8 @@ export class ByokLmProxyService extends LoopbackProxyServer<ByokLmProxyState> im
 	 * Sends a request to the renderer, hiding MCP tools behind tool search when
 	 * there are too many. Searches the model makes are answered here and the
 	 * request is repeated with the found tools, so the runtime only sees the
-	 * final answer.
+	 * final answer. Usage is that of the final round: each round resends the whole
+	 * prompt, so a sum would overstate how full the context window is.
 	 */
 	private async _chatWithToolSearch(connection: IByokLmBridgeConnection, request: IByokLmChatRequest, sessionId: string): Promise<IByokLmChatResult> {
 		const serverNames = this._sessionMcpServers.get(sessionId) ?? [];
@@ -312,13 +312,13 @@ export class ByokLmProxyService extends LoopbackProxyServer<ByokLmProxyState> im
 			const plan = planByokToolSearch(tools, serverNames, this._loadedTools.get(sessionId), input, allowSearch);
 			if (!plan) {
 				const result = await connection.chat({ ...request, input });
-				return round === 0 ? result : { ...result, usage: addByokUsage(usage, result.usage) };
+				return { ...result, usage: result.usage ?? usage };
 			}
 			if (round === 0) {
 				this._logService.info(`[${PROXY_USER_FACING_NAME}] Deferring ${plan.deferred.length} of ${tools?.length ?? 0} tools behind tool search for session ${sessionId}`);
 			}
 			const result = await connection.chat({ ...request, input, tools: plan.tools });
-			usage = addByokUsage(usage, result.usage);
+			usage = result.usage ?? usage;
 			const searches = result.output.filter(isToolSearchCall);
 			if (result.error || !searches.length || !allowSearch) {
 				return { ...result, output: result.output.filter(item => !isToolSearchCall(item)), usage };

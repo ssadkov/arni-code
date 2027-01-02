@@ -104,6 +104,20 @@ export class ChatInputModelSelectionController extends Disposable {
 		return !!modelId && !this._pool().some(model => model.identifier === modelId);
 	}
 
+	/**
+	 * The model a request sent right now should name. Normally the one on screen. While the
+	 * conversation's own model is still loading, the screen can hold a model from another pool,
+	 * which this conversation cannot run: name the awaited model instead, so the reply never comes
+	 * from a model nobody chose.
+	 */
+	getRequestModelId(): string | undefined {
+		const currentId = this._currentModel.get()?.identifier;
+		if (!this.isAwaitingRememberedModel() || this._pool().some(model => model.identifier === currentId)) {
+			return currentId;
+		}
+		return this._intendedModel?.modelId;
+	}
+
 	hasPendingProgrammaticSelection(): boolean {
 		return !!this._pendingProgrammaticSelection;
 	}
@@ -362,6 +376,18 @@ export class ChatInputModelSelectionController extends Disposable {
 				desiredModel: desiredModel.identifier,
 				conversation: conversationKey,
 				boundConversation: boundConversationKey,
+			}, 'info');
+			return;
+		}
+		// While a session's own models load, the input can still show a model from the general pool
+		// and the conversation echoes it back. This session can never run it, so recording it as the
+		// conversation's model would lose the real one for good.
+		if (sessionType
+			&& this._runtime.isAwaitingSessionModels?.(sessionType)
+			&& desiredModel.metadata.targetChatSessionType !== sessionType) {
+			this._diagnostics.report('conversation-restore-foreign-ignored', {
+				desiredModel: desiredModel.identifier,
+				awaitingModel: this._intendedModel?.modelId,
 			}, 'info');
 			return;
 		}

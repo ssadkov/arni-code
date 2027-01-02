@@ -29,6 +29,7 @@ import type { ITextModel } from '../../../../../../editor/common/model.js';
 import { IModelService } from '../../../../../../editor/common/services/model.js';
 import { localize } from '../../../../../../nls.js';
 import { AgentHostAllowSignedOutWhenUsableSettingId, AgentProvider, AgentSession, CODEX_AGENT_PROVIDER_ID, type IAgentConnection } from '../../../../../../platform/agentHost/common/agentService.js';
+import { readAgentModelByokIdentifier } from '../../../../../../platform/agentHost/common/agentModelByokMeta.js';
 import { agentHostAuthority, LOCAL_AGENT_HOST_AUTHORITY } from '../../../../../../platform/agentHost/common/agentHostUri.js';
 import { isCustomizationEnabled } from '../../../../../../platform/agentHost/common/customizationEnablement.js';
 import { findDeepestContainingWorkingDirectory } from '../../../../../../platform/agentHost/common/agentHostWorkingDirectories.js';
@@ -1006,6 +1007,9 @@ class ActiveClientEntry extends Disposable {
 	}
 }
 
+/** How long a send waits for the agent host to advertise the selected model after startup. */
+const MODEL_CATALOG_WAIT_MS = 20_000;
+
 export class AgentHostSessionHandler extends Disposable implements IChatSessionContentProvider {
 
 	private static readonly DRAFT_SYNC_DEBOUNCE_MS = 500;
@@ -1812,6 +1816,15 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 		let failureStage: AgentHostInvocationFailureStage = 'resolveSession';
 
 		try {
+			const modelReady = this._waitForAdvertisedModel(request.userSelectedModelId, cancellationToken);
+			if (modelReady) {
+				await modelReady;
+				if (cancellationToken.isCancellationRequested) {
+					return {};
+				}
+			}
+			this._assertSelectedModelAdvertised(request.userSelectedModelId);
+
 			failureStage = 'provisionalSession';
 			// The chat-input picker may have pre-created a provisional session
 			// against this resource (`IAgentHostUntitledProvisionalSessionService.getOrCreate`).
@@ -5752,10 +5765,65 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 			return languageModelIdentifier.substring(prefix.length);
 		}
 		if (languageModelIdentifier.includes('/')) {
+			// Restored chats can carry the raw host id or the original renderer
+			// BYOK id. Accept only an exact advertised match, preserving the
+			// foreign-vendor fallback for unrelated participant selections.
+			const advertisedModel = this._findAdvertisedModel(languageModelIdentifier);
+			if (advertisedModel) {
+				return advertisedModel.id;
+			}
 			this._logService.warn(`[AgentHost] Dropping foreign model identifier '${languageModelIdentifier}' for session type '${this._config.sessionType}'; falling back to default model.`);
 			return undefined;
 		}
 		return languageModelIdentifier;
+	}
+
+	private _findAdvertisedModel(modelIdentifier: string) {
+		return this._getRootState()?.agents.find(agent => agent.provider === this._config.provider)?.models
+			.find(model => model.id === modelIdentifier || readAgentModelByokIdentifier(model) === modelIdentifier);
+	}
+
+	/** The selected provider-qualified model id when the agent host does not advertise it (yet). */
+	private _unadvertisedModelId(languageModelIdentifier: string | undefined): string | undefined {
+		if (!languageModelIdentifier || !this._config.resolveAuthentication || this._configurationService.getValue<boolean>(AgentHostAllowSignedOutWhenUsableSettingId) !== true) {
+			return undefined;
+		}
+		const prefix = this._config.sessionType + ':';
+		const modelId = languageModelIdentifier.startsWith(prefix) ? languageModelIdentifier.substring(prefix.length) : languageModelIdentifier;
+		return modelId.includes('/') && !this._findAdvertisedModel(modelId) ? modelId : undefined;
+	}
+
+	/**
+	 * A missing BYOK model is not evidence that a Copilot login is needed. Stop
+	 * with a clear message instead of falling back to a Copilot model, which
+	 * would open a sign-in dialog that product sign-in cannot satisfy.
+	 */
+	private _assertSelectedModelAdvertised(languageModelIdentifier: string | undefined): void {
+		if (this._unadvertisedModelId(languageModelIdentifier)) {
+			throw new Error(localize('agentHost.modelNotReady', "Выбранная модель пока недоступна. Подождите загрузки списка моделей или выберите другую модель и повторите запрос."));
+		}
+	}
+
+	/**
+	 * BYOK models reach the agent host some seconds after startup. Hold a send
+	 * until the selected one is advertised, so an early message is not rejected.
+	 * Gives up after {@link MODEL_CATALOG_WAIT_MS}; the caller then reports it.
+	 * Returns `undefined` when there is nothing to wait for.
+	 */
+	private _waitForAdvertisedModel(languageModelIdentifier: string | undefined, token: CancellationToken): Promise<void> | undefined {
+		const modelId = this._unadvertisedModelId(languageModelIdentifier);
+		if (!modelId) {
+			return undefined;
+		}
+		const store = new DisposableStore();
+		return raceCancellation(new Promise<void>(resolve => {
+			store.add(this._config.connection.rootState.onDidChange(() => {
+				if (this._findAdvertisedModel(modelId)) {
+					resolve();
+				}
+			}));
+			store.add(disposableTimeout(() => resolve(), MODEL_CATALOG_WAIT_MS));
+		}), token).finally(() => store.dispose());
 	}
 
 	private _toLanguageModelId(sessionResource: URI, rawModelId: string | undefined): string | undefined {

@@ -114,6 +114,8 @@ export class ChatContextUsageDetails extends Disposable {
 
 		// Actions section with button bar
 		this.actionsSection = this.domNode.appendChild($('.actions-section'));
+		const compactHint = this.actionsSection.appendChild($('div.description.compact-hint'));
+		compactHint.textContent = localize('compactHint', "Replaces earlier messages with a short summary to free up space. You can keep working in this chat, but small details may be lost.");
 		const buttonBarContainer = this.actionsSection.appendChild($('.button-bar-container'));
 		const buttonBar = this._register(this.instantiationService.createInstance(WorkbenchButtonBar, buttonBarContainer, {
 			buttonConfigProvider: () => ({ isSecondary: true })
@@ -126,6 +128,7 @@ export class ChatContextUsageDetails extends Disposable {
 			const primaryActions = actions.primary.map(action => this.withActionContext(action));
 			const secondaryActions = actions.secondary.map(action => this.withActionContext(action));
 			buttonBar.update(primaryActions, secondaryActions);
+			compactHint.style.display = primaryActions.some(action => action.id === COMPACT_AGENT_HOST_CONVERSATION_ACTION_ID) ? '' : 'none';
 			this.actionsSection.style.display = primaryActions.length > 0 || secondaryActions.length > 0 ? '' : 'none';
 		};
 		this._register(menu.onDidChange(updateActions));
